@@ -844,15 +844,34 @@ function paintListen(){
   document.querySelectorAll('.langs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===vlang));
 }
 function armTimer(ms){clearTimeout(vTimer);vTimer=setTimeout(finishVoice,ms)}
+let lastStart=0,quick=0;
 function startRec(){
-  rec=new SR();rec.lang=vlang;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+  lastStart=Date.now();rec=new SR();rec.lang=vlang;rec.continuous=!isIOS;rec.interimResults=true;rec.maxAlternatives=1;
   rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';liveText=(voiceBase+' '+t).trim();paintListen();armTimer(5000)};
-  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){wantVoice=false;closeListen();toast('Microphone is blocked. Allow it in the browser settings, or type instead.')}};
-  rec.onend=()=>{if(wantVoice&&Date.now()-vStarted<120000){voiceBase=liveText;try{startRec()}catch(e){finishVoice()}}else if(wantVoice)finishVoice()};
+  rec.onerror=e=>{
+    const er=e.error;if(er==='no-speech'||er==='aborted')return;
+    const brave=!!(navigator.brave);
+    const msg={
+      'not-allowed':'Microphone is blocked for this site. Allow it in the browser’s site settings, then try again.',
+      'service-not-allowed':isIOS?'Voice is off on this iPhone. Turn on Settings › General › Keyboard › Enable Dictation (and Siri), or use the keyboard’s mic key.':'The browser does not allow speech recognition here. Type instead.',
+      'network':brave?'Brave blocks the speech service on computers. Use Chrome or Safari for voice, or type here.':'Could not reach the speech service. Check the internet, or type here.',
+      'audio-capture':'No microphone found. Type instead.',
+      'language-not-supported':'This language is not supported for voice here. Type instead.'
+    }[er]||('Voice did not work ('+er+'). Type instead.');
+    wantVoice=false;closeListen();openType();
+    setTimeout(()=>{const h=document.querySelector('#sh-type .hint');if(h){h.textContent=msg+(isIOS||/Mac/.test(navigator.platform)?' Tip: the keyboard’s mic key also works in this box.':'');h.style.color='var(--bad,#b3261e)'}},0);
+  };
+  rec.onend=()=>{
+    if(!wantVoice)return;
+    if(Date.now()-vStarted>=120000){finishVoice();return}
+    // if it keeps ending at once with nothing heard, stop instead of looping
+    if(Date.now()-lastStart<1500){if(++quick>=3){wantVoice=false;closeListen();openType();setTimeout(()=>{const h=document.querySelector('#sh-type .hint');if(h)h.textContent='Voice could not start on this browser. Type here (the keyboard’s mic key may work).'},0);return}}else quick=0;
+    voiceBase=liveText;try{startRec()}catch(e){finishVoice()}
+  };
   try{rec.start()}catch(e){finishVoice()}
 }
 function openListen(){
-  $('toast').hidden=true;wantVoice=true;liveText='';voiceBase='';vStarted=Date.now();
+  $('toast').hidden=true;wantVoice=true;quick=0;liveText='';voiceBase='';vStarted=Date.now();
   $('sh-listen').innerHTML=`<div class="grab"></div><div class="pulse">${svg('mic')}</div><div class="heard ph" id="heard"></div><div class="langs" role="group" aria-label="Language you speak"><button data-l="hi-IN">हिंदी</button><button data-l="en-IN">English</button></div><p class="hint">It keeps listening until you pause for a few seconds, or tap Done.</p><div class="btns" style="width:100%"><button class="btn" data-act="listen-type">Type instead</button><span class="grow"></span><button class="btn primary" data-act="listen-done">Done</button></div>`;
   $('ov-listen').hidden=false;paintListen();startRec();armTimer(12000);
 }
