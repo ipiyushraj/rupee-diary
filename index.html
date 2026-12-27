@@ -224,6 +224,78 @@ label input{width:100%;box-sizing:border-box}
 .bm small{font-size:11px;color:var(--muted)}
 .bm b{font:500 17px/1.2 var(--font-num)}
 .bm i{font-size:11px;color:var(--muted);font-style:normal}
+.overlay.tour{align-items:center;justify-content:center;padding:16px;z-index:60}
+.tr-card{background:var(--card);border-radius:24px;padding:18px 18px 16px;width:min(100%,380px);display:flex;flex-direction:column;gap:10px;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.tr-card h2{margin:4px 0 0;font:700 21px/1.2 'Bricolage Grotesque',var(--font-ui,system-ui)}
+.tr-card p{margin:0;font-size:14px;line-height:1.5;color:var(--muted);min-height:64px}
+.tr-skip{position:absolute;top:12px;right:14px;border:0;background:transparent;color:var(--muted);font-size:13px;z-index:2}
+.tr-stage{height:210px;border-radius:18px;background:linear-gradient(160deg,var(--soft),var(--paper));overflow:hidden;position:relative}
+.tr-dots{display:flex;gap:6px;justify-content:center;margin:2px 0 4px}
+.tr-dots button{width:8px;height:8px;border-radius:9px;border:0;padding:0;background:var(--rule);transition:all .25s}
+.tr-dots button[aria-current="true"]{width:22px;background:var(--accent)}
+.tr-scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;--c:7s}
+.tr-mic{width:54px;height:54px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;position:relative;animation:trMic var(--c) infinite}
+.tr-mic svg{width:26px;height:26px}
+.tr-mic::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);animation:trRing 1.4s ease-out infinite}
+.tr-say{font:500 14px var(--font-num);background:var(--card);border-radius:12px;padding:8px 12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.tr-say span{display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom;width:0;border-right:2px solid var(--accent);animation:trType var(--c) steps(22) infinite}
+.tr-row{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:9px 12px;width:100%;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.tr-row b{flex:1;font-size:14px;display:flex;flex-direction:column}
+.tr-row small{font-weight:400;font-size:11px;color:var(--muted)}
+.tr-row em{font:500 14px var(--font-num);font-style:normal;color:var(--out)}
+.tr-ic{font-style:normal;width:32px;height:32px;border-radius:10px;background:var(--soft);display:grid;place-items:center}
+.tr-r1{animation:trRes var(--c) infinite}
+.tr-say2{font:500 18px var(--font-num);background:var(--card);padding:10px 16px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.tr-say2 u{text-decoration:none;color:var(--accent);animation:trHi var(--c) infinite}
+.tr-chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.tr-chips span{background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:600;padding:7px 11px;border-radius:99px;opacity:0;transform:scale(.6)}
+.tr-chips .c1{animation:trPop var(--c) .0s infinite}.tr-chips .c2{animation:trPop var(--c) .5s infinite}.tr-chips .c3{animation:trPop var(--c) 1s infinite}
+.tr-save{background:var(--in);color:#fff;font-weight:600;padding:8px 26px;border-radius:12px;opacity:0;animation:trSave var(--c) infinite}
+.tr-tl{position:relative;display:flex;width:100%;height:46px;margin-top:30px}
+.tr-tl>div{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#fff}
+.tr-tl .a{flex:28;background:var(--accent);border-radius:12px 0 0 12px}
+.tr-tl .b{flex:3;background:var(--rule);border-radius:0 12px 12px 0;font-size:10px!important;animation:trMonth var(--c) infinite}
+.tr-tl .pin{position:absolute;left:84%;top:-34px;transform:translateX(-50%);background:var(--in);color:#fff;font-size:11px;font-weight:600;text-align:center;line-height:1.2;padding:4px 8px;border-radius:8px;animation:trDrop var(--c) infinite}
+.tr-cap{font-size:13px;font-weight:500;opacity:0;animation:trCap var(--c) infinite}
+.tr-bill{background:var(--card);border-radius:14px;padding:9px 14px;width:100%;box-shadow:0 2px 8px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:2px}
+.tr-bill small{font-size:11px;color:var(--muted)}.tr-bill b{font:500 18px var(--font-num)}.tr-bill i{font-size:11px;color:var(--out);font-style:normal}
+.tr-bill.b1{animation:trSlide var(--c) infinite}
+.tr-line{width:100%;border-top:2px dashed var(--accent);position:relative;margin:2px 0}
+.tr-line span{position:absolute;right:0;top:-9px;background:var(--soft);font-size:10px;color:var(--accent);padding:0 6px;font-weight:600}
+.tr-bar{height:8px;border-radius:9px;background:var(--rule);overflow:hidden;margin:4px 0}
+.tr-bar i{display:block;height:100%;width:0;background:var(--accent);animation:trBar var(--c) infinite;color:transparent}
+.tr-pops{display:flex;gap:6px}
+.tr-pops span{font:500 11px var(--font-num);background:var(--soft);color:var(--accent);padding:3px 8px;border-radius:99px;opacity:0}
+.tr-pops span:nth-child(1){animation:trPop var(--c) .3s infinite}.tr-pops span:nth-child(2){animation:trPop var(--c) 1s infinite}.tr-pops span:nth-child(3){animation:trPop var(--c) 1.7s infinite}
+.tr-r2{animation:trGone var(--c) infinite}
+.tr-toast{background:#13233a;color:#fff;border-radius:12px;padding:10px 14px;font-size:13px;display:flex;gap:14px;align-items:center;transform:translateY(40px);opacity:0;animation:trToast var(--c) infinite}
+.tr-toast u{color:#7fe3ee;font-weight:700;text-decoration:none;animation:trUndo var(--c) infinite}
+.tr-file{font-size:34px;display:flex;flex-direction:column;align-items:center;animation:trFly var(--c) infinite}
+.tr-file small{font-size:11px;color:var(--muted)}
+.tr-vault{background:var(--card);border-radius:14px;padding:12px 16px;display:flex;gap:10px;align-items:center;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.tr-vault .tick{background:var(--in);color:#fff;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;opacity:0;animation:trTick var(--c) infinite}
+@keyframes trRing{from{transform:scale(1);opacity:.7}to{transform:scale(1.9);opacity:0}}
+@keyframes trMic{0%,45%{opacity:1}55%,100%{opacity:.5}}
+@keyframes trType{0%{width:0}8%{width:0}40%{width:15.5em}92%{width:15.5em}100%{width:0}}
+@keyframes trRes{0%,45%{opacity:0;transform:translateY(12px)}55%,90%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes trHi{0%,10%{background:transparent}20%,60%{background:var(--soft)}100%{background:transparent}}
+@keyframes trPop{0%,8%{opacity:0;transform:scale(.6)}16%,86%{opacity:1;transform:scale(1)}100%{opacity:0}}
+@keyframes trSave{0%,55%{opacity:0;transform:scale(.8)}65%,88%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes trMonth{0%,28%{background:var(--rule)}40%,90%{background:#e8a33d}100%{background:var(--rule)}}
+@keyframes trDrop{0%{opacity:0;transform:translate(-50%,-30px)}14%,92%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+@keyframes trCap{0%,38%{opacity:0}48%,92%{opacity:1}100%{opacity:0}}
+@keyframes trSlide{0%{opacity:0;transform:translateY(-10px)}10%,95%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes trBar{0%{width:0}80%{width:78%}95%{width:78%}100%{width:0}}
+@keyframes trGone{0%,32%{opacity:1;transform:none;max-height:60px}44%,70%{opacity:0;transform:translateX(30px)}82%,100%{opacity:1;transform:none}}
+@keyframes trToast{0%,12%{opacity:0;transform:translateY(40px)}22%,60%{opacity:1;transform:none}72%,100%{opacity:0;transform:translateY(40px)}}
+@keyframes trUndo{0%,32%{transform:scale(1)}38%{transform:scale(1.25)}46%,100%{transform:scale(1)}}
+@keyframes trFly{0%,10%{transform:translateY(0);opacity:1}55%{transform:translateY(70px) scale(.5);opacity:1}60%,100%{transform:translateY(70px) scale(.3);opacity:0}}
+@keyframes trTick{0%,56%{opacity:0;transform:scale(.4)}66%,92%{opacity:1;transform:none}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.tr-scene *{animation-duration:0s!important;animation-iteration-count:1!important;animation-fill-mode:forwards!important;opacity:1!important;transform:none!important;width:auto!important}.tr-bar i{width:78%!important}}
+
+.tourcard{display:flex;flex-direction:row;align-items:center;gap:12px}
+.tourcard>div:nth-child(2){flex:1}.tourcard p{margin:2px 0 0}
+.tc-art{display:flex}.tc-art span{width:34px;height:34px;border-radius:50%;background:var(--soft);display:grid;place-items:center;margin-right:-10px;border:2px solid var(--card)}
 
 </style>
 </head>
@@ -673,7 +745,7 @@ function vHome(){
   }).join('');
   h+=`<section><div class="sec-h"><h2>Accounts</h2><button data-act="goto" data-id="settings">Manage</button></div><div class="carousel">${cards}<button class="acard add" data-act="addcard">+ Add card</button></div></section>`;
   if(S.accounts.some(a=>a.type==='card'))h+=billsHtml();
-  if(!S.tx.length)h+=`<div class="card">${emptyBox('Nothing here yet. Tap the mic and say “1000 rupees gaye momos”, or tap the keyboard button at the top to type.','inbox')}<div class="btns" style="justify-content:center;padding:0 0 16px"><button class="btn small" data-act="goto" data-id="settings">How to use</button></div></div>`;
+  if(!S.tx.length)h+=`<div class="card">${emptyBox('Nothing here yet. Tap the mic and say “1000 rupees gaye momos”, or tap the keyboard button at the top to type.','inbox')}<div class="btns" style="justify-content:center;padding:0 0 16px"><button class="btn small" data-act="tour">Take the quick tour</button></div></div>`;
   const ce=catEntries(st);
   if(ce.total>0)h+=`<section><div class="sec-h"><h2>Where it went</h2><button data-act="goto" data-id="report">Full report</button></div><div class="card donutwrap">${donut(ce.top,ce.total,'spent')}${legendHtml(ce.top,ce.total)}</div></section>`;
   if(st.spent>0)h+=`<section><div class="sec-h"><h2>Day by day</h2></div>${dayBars(st,p)}</section>`;
@@ -746,17 +818,7 @@ function vSettings(){
   const accRows=S.accounts.map(a=>`<div class="setrow"><label>Name<input data-f="name" data-id="${esc(a.id)}" value="${esc(a.name)}"></label><label>${a.type==='card'?'Owed before first entry':'Balance before first entry'} (₹)<input data-f="opening" data-id="${esc(a.id)}" inputmode="decimal" value="${a.opening||0}"></label><button class="btn small danger" data-act="delacc" data-id="${esc(a.id)}">Remove</button>${a.type==='card'?`<div class="two cyc"><label>Statement day (1-31)<input data-f="stmtDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 20" value="${a.stmtDay||''}"></label><label>Due day (1-31)<input data-f="dueDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 8" value="${a.dueDay||''}"></label></div>`:''}</div>`).join('');
   const opts=S.accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
   const lc=Object.keys(S.learned).length;
-  return `<section><div class="sec-h"><h2>How to use</h2></div><div class="card pad guide"><ol>
-<li><b>Add an entry.</b> Tap the big mic and say it, or tap the keyboard button at the top and type. Hindi or English: “1000 rupees gaye momos”, “500 ka doodh”, “petrol 400 cash”.</li>
-<li><b>Choose the card.</b> Say its name, like “momos 450 HDFC”. No name means the last account you used. Check the sheet and tap Save.</li>
-<li><b>Salary.</b> Say “aaj salary aa gayi 80000”. That day starts your new month.</li>
-<li><b>Card bill paid.</b> Say “paid HDFC bill 5000”. It is a payment, not an expense.</li>
-<li><b>Refund or cash back.</b> Use the Refund tab on the entry sheet.</li>
-<li><b>See where money went.</b> Home shows the month, Ledger shows each account with its running balance, Report shows the full month.</li>
-<li><b>Card bills.</b> Set each card’s statement day and due day below. Home then shows the bill already generated, its due date, and new spending that comes in the next bill.</li>
-<li><b>Made a mistake?</b> Tap any entry to edit or delete it. Right after saving, tap Undo.</li>
-<li><b>Keep it safe.</b> Save a backup file now and then. Your diary lives only on this phone.</li>
-</ol><p class="hint">iPhone: voice may not work in the browser. Tap the type button and use the microphone key on the keyboard.</p></div></section>
+  return `<section><div class="sec-h"><h2>How to use</h2></div><div class="card pad tourcard"><div class="tc-art"><span>🎙️</span><span>🏷️</span><span>💳</span></div><div><b>Quick tour</b><p class="hint">A 6-step animated walkthrough of what each part does.</p></div><button class="btn primary" data-act="tour">Watch</button></div></section>
   <section><div class="sec-h"><h2>Accounts and cards</h2></div><p class="sub">Say or type a card’s name in an entry and it picks that card. With no name it uses the last one you used.</p><div class="card list">${accRows||emptyBox('No accounts yet.')}</div>
   <div class="card pad" style="margin-top:10px;display:flex;flex-direction:column;gap:10px"><div class="two"><label>New account name<input id="na-name" placeholder="HDFC Regalia" autocomplete="off"></label><label>Type<select id="na-type"><option value="card">Credit card</option><option value="bank">Bank account</option><option value="cash">Cash</option></select></label></div><div class="btns"><span class="grow"></span><button class="btn primary" data-act="addacc">Add account</button></div></div></section>
   <section><div class="sec-h"><h2>Your month</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><p class="hint">A new month starts on the day your salary arrives. If it comes on the 28th, spending from the 29th onward counts in the next month. Tell the app with “salary aayi” or tick “This is my monthly salary” on a money-in entry.</p><label class="check"><input type="checkbox" id="cal-months" ${S.calendarMonths?'checked':''}> Use plain calendar months instead (1st to last day)</label></div></section>
@@ -969,7 +1031,7 @@ function finishSetup(){
   if($('su-cash').checked)S.accounts.push({id:'cash',name:'Cash',type:'cash',opening:0});
   setupCards.forEach((c,i)=>{const n=(c.name||'').trim();if(n)S.accounts.push({id:'c'+(i+1)+Date.now().toString(36).slice(-3),name:n,type:'card',opening:parseFloat(String(c.owed).replace(/,/g,''))||0,stmtDay:(+c.stmtDay>=1&&+c.stmtDay<=31)?+c.stmtDay:null,dueDay:(+c.dueDay>=1&&+c.dueDay<=31)?+c.dueDay:null})});
   S.onboarded=true;localSave();$('ov-setup').hidden=true;render();
-  toast('All set. Tap the mic and say your first entry.');
+  toast('All set. Tap the mic and say your first entry.');setTimeout(()=>{let seen=false;try{seen=localStorage.getItem('rd-toured')}catch(e){}if(!seen)openTour()},500);
 }
 
 /* ================= backup / restore / import ================= */
@@ -1002,6 +1064,35 @@ function importLines(){
   localSave();render();$('im-text')&&($('im-text').value='');toast(`Imported ${lines.length} ${lines.length===1?'entry':'entries'}.`);
 }
 
+/* ================= animated tour ================= */
+const MICSVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v8a3 3 0 0 1-6 0V3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function tourSlides(){return [
+ {t:'Just say it',d:isIOS?'Tap the type button, then the microphone key on your keyboard and speak. Hindi or English both work.':'Tap the big mic and speak the way you talk. Hindi, English or a mix. Stop talking and it finishes by itself.',
+  s:`<div class="tr-scene"><div class="tr-mic">${MICSVG}</div><div class="tr-say"><span>1000 rupees gaye momos</span></div><div class="tr-row tr-r1"><i class="tr-ic">🍴</i><b>Momos<small>Today · Eating out</small></b><em>₹1,000</em></div></div>`},
+ {t:'It sorts it for you',d:'Amount, category and card are picked from your words. Say a card name, like “450 petrol HDFC”, to choose that card. You check the sheet and tap Save.',
+  s:`<div class="tr-scene"><div class="tr-say2">petrol <u>450</u> HDFC</div><div class="tr-chips"><span class="c1">₹450</span><span class="c2">⛽ Transport</span><span class="c3">HDFC Card</span></div><div class="tr-save">Save</div></div>`},
+ {t:'Salary starts a new month',d:'Salary often comes on the 28th. Say “aaj salary aa gayi 80000” and the days after it count in the next month.',
+  s:`<div class="tr-scene"><div class="tr-tl"><div class="a"><span>Dec</span></div><div class="b"><span>Jan</span></div><div class="pin">₹ salary<br>28th</div></div><div class="tr-cap">29th, 30th, 31st move to January</div></div>`},
+ {t:'Card bills, split in two',d:'Add each card’s statement day and due day in More. The bill already generated and the new spending after it are shown separately.',
+  s:`<div class="tr-scene"><div class="tr-bill b1"><small>Bill generated</small><b>₹25,517</b><i>due 8 Jan</i></div><div class="tr-line"><span>statement day</span></div><div class="tr-bill b2"><small>New since statement</small><div class="tr-bar"><i></i></div><div class="tr-pops"><span>+ ₹450</span><span>+ ₹1,200</span><span>+ ₹320</span></div></div></div>`},
+ {t:'Made a mistake?',d:'Tap Undo right after saving. Tap any entry later to edit it, move it to another card or delete it.',
+  s:`<div class="tr-scene"><div class="tr-row tr-r2"><i class="tr-ic">🛒</i><b>Groceries<small>Today · Home</small></b><em>₹820</em></div><div class="tr-toast">Saved ₹820 <u>Undo</u></div></div>`},
+ {t:'Keep a backup',d:'Everything is saved only on this phone. Save a backup file from More once in a while and keep it in Drive, iCloud or WhatsApp to yourself.',
+  s:`<div class="tr-scene"><div class="tr-file">📄<small>backup.json</small></div><div class="tr-vault"><b>Drive · iCloud · WhatsApp</b><span class="tick">✓</span></div></div>`}
+]}
+let tourI=0;
+function tourPaint(){
+  const sl=tourSlides(),s=sl[tourI],last=tourI===sl.length-1;
+  $('ov-tour').innerHTML=`<div class="tr-card" role="dialog" aria-modal="true" aria-label="Quick tour"><button class="tr-skip" data-tr="skip">${last?'':'Skip'}</button><div class="tr-stage" key="${tourI}">${s.s}</div><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p><div class="tr-dots">${sl.map((_,i)=>`<button data-tr="go" data-i="${i}" aria-label="Step ${i+1}" aria-current="${i===tourI}"></button>`).join('')}</div><div class="btns"><button class="btn" data-tr="back" ${tourI?'':'disabled'}>Back</button><span class="grow"></span><button class="btn primary" data-tr="${last?'skip':'next'}">${last?'Start using it':'Next'}</button></div></div>`;
+}
+function openTour(){
+  if(!$('ov-tour')){const o=document.createElement('div');o.id='ov-tour';o.className='overlay tour';document.body.appendChild(o);
+    o.addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b)return;const a=b.dataset.tr;
+      if(a==='next'){tourI++;tourPaint()}else if(a==='back'){tourI=Math.max(0,tourI-1);tourPaint()}else if(a==='go'){tourI=+b.dataset.i;tourPaint()}else if(a==='skip')closeTour()})}
+  tourI=0;$('toast').hidden=true;tourPaint();$('ov-tour').hidden=false;
+}
+function closeTour(){$('ov-tour').hidden=true;try{localStorage.setItem('rd-toured','1')}catch(e){}}
+
 /* ================= events ================= */
 document.addEventListener('click',e=>{
   const ex=e.target.closest('[data-ex]');if(ex){const i=$('t-in');if(i){i.value=ex.dataset.ex;i.focus()}return}
@@ -1017,6 +1108,7 @@ document.addEventListener('click',e=>{
   else if(act==='ledger'){ledgerAcc=id;go('ledger')}
   else if(act==='pick'){ledgerAcc=id;render()}
   else if(act==='goto')go(id);
+  else if(act==='tour')openTour();
   else if(act==='filter'){actFilter=id;render()}
   else if(act==='addcard'){go('settings');setTimeout(()=>{const i=$('na-name');if(i){i.scrollIntoView({block:'center'});i.focus()}},80)}
   else if(act==='export')exportBackup();
@@ -1056,7 +1148,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.id==='t-in'){e.preventDefault();const v=e.target.value;closeType();submitText(v)}
-  if(e.key==='Escape'){if(!$('ov-entry').hidden)closeSheet();else if(!$('ov-type').hidden)closeType();else if(!$('ov-listen').hidden)closeListen()}
+  if(e.key==='Escape'){if(!$('ov-entry').hidden)closeSheet();else if(!$('ov-type').hidden)closeType();else if(!$('ov-listen').hidden)closeListen();else if($('ov-tour')&&!$('ov-tour').hidden)closeTour()}
 });
 document.querySelectorAll('nav .tab').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));
 $('fab').addEventListener('click',fabClick);
