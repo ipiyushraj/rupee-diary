@@ -228,7 +228,7 @@ label input{width:100%;box-sizing:border-box}
 .tr-card{background:var(--card);border-radius:24px;padding:18px 18px 16px;width:min(100%,380px);display:flex;flex-direction:column;gap:10px;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.35)}
 .tr-card h2{margin:4px 0 0;font:700 21px/1.2 'Bricolage Grotesque',var(--font-ui,system-ui)}
 .tr-card p{margin:0;font-size:14px;line-height:1.5;color:var(--muted);min-height:64px}
-.tr-skip{position:absolute;top:12px;right:14px;border:0;background:transparent;color:var(--muted);font-size:13px;z-index:2}
+.tr-top{display:flex;justify-content:space-between;align-items:center;min-height:26px;margin:-4px 0 0}.tr-top span{font-size:12px;color:var(--muted);font-weight:600}.tr-skip{border:0;background:transparent;color:var(--muted);font-size:13px;padding:4px 2px}
 .tr-stage{height:210px;border-radius:18px;background:linear-gradient(160deg,var(--soft),var(--paper));overflow:hidden;position:relative}
 .tr-dots{display:flex;gap:6px;justify-content:center;margin:2px 0 4px}
 .tr-dots button{width:8px;height:8px;border-radius:9px;border:0;padding:0;background:var(--rule);transition:all .25s}
@@ -296,6 +296,8 @@ label input{width:100%;box-sizing:border-box}
 .tourcard{display:flex;flex-direction:row;align-items:center;gap:12px}
 .tourcard>div:nth-child(2){flex:1}.tourcard p{margin:2px 0 0}
 .tc-art{display:flex}.tc-art span{width:34px;height:34px;border-radius:50%;background:var(--soft);display:grid;place-items:center;margin-right:-10px;border:2px solid var(--card)}
+
+.hero .startline{margin-top:10px;font-size:11.5px;opacity:.8}
 
 </style>
 </head>
@@ -652,6 +654,11 @@ function billsHtml(only){
   return `<section><div class="sec-h"><h2>Card bills</h2></div><div class="card list">${rows}</div></section>`;
 }
 function balanceAt(acc,before){let b=+acc.opening||0;for(const t of S.tx){if(before&&t.date>=before)continue;b+=delta(acc,t)}return b}
+function monthStart(p){
+  let carry=0;for(const a of S.accounts)if(a.type!=='card')carry+=balanceAt(a,p.start);
+  let sal=0;for(const t of S.tx)if(t.type==='income'&&t.salary&&t.date===p.start)sal+=t.amount;
+  return {carry,sal,total:carry+sal};
+}
 function stats(p){
   const st={income:0,spent:0,byAcc:{},byCat:{},byDay:{},top:[],count:0};
   for(const t of S.tx){
@@ -731,11 +738,12 @@ function vHome(){
   const p=curPeriod(),st=stats(p),today=todayStr();
   const endDay=p.open||today<p.end?today:addDays(p.end,-1);
   const daysN=Math.max(1,Math.round((new Date(endDay)-new Date(p.start))/864e5)+1);
-  const left=st.income-st.spent,pct=st.income>0?Math.min(100,Math.max(0,st.spent/st.income*100)):0;
+  const ms=monthStart(p),avail=ms.carry+st.income,left=avail-st.spent,pct=avail>0?Math.min(100,Math.max(0,st.spent/avail*100)):0;
   let h='';
   if(S.tx.length&&(!S.lastBackup||Date.now()-S.lastBackup>14*864e5))
     h+=`<div class="note">${S.lastBackup?'It has been a while since your last backup.':'You have not backed up yet.'} Your diary lives only on this phone. <button class="btn small" style="margin-left:6px" data-act="export">Back up now</button></div>`;
-  h+=`<section class="hero"><div class="t"><span>Spent in ${esc(p.label)}</span><span>${esc(rangeText(p))}</span></div><div class="amt">${fmt(st.spent)}</div>${st.income>0?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}<div class="row3"><div><small>Money in</small><b>${fmtC(st.income)}</b></div><div><small>${st.income>0?(left>=0?'Left':'Over by'):'Left'}</small><b>${st.income>0?fmtC(Math.abs(left)):'—'}</b></div><div><small>Per day</small><b>${fmtC(Math.round(st.spent/daysN))}</b></div></div></section>`;
+  const startLine=ms.sal>0?`${fmtC(ms.carry)} carried over + ${fmtC(ms.sal)} salary`:`${fmtC(ms.carry)} in your accounts at the start`;
+  h+=`<section class="hero"><div class="t"><span>Spent in ${esc(p.label)}</span><span>${esc(rangeText(p))}</span></div><div class="amt">${fmt(st.spent)}</div>${avail>0?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}<div class="row3"><div><small>Month started with</small><b>${fmt(ms.total)}</b></div><div><small>${left>=0?'Left':'Over by'}</small><b>${fmt(Math.abs(left))}</b></div><div><small>Per day</small><b>${fmtC(Math.round(st.spent/daysN))}</b></div></div><div class="startline">${startLine}${st.income-ms.sal>0?` · ${fmtC(st.income-ms.sal)} other money in`:''}</div></section>`;
   // accounts
   const cards=S.accounts.map((a,i)=>{
     const bal=balanceAt(a),card=a.type==='card';let inn=0,out=0;
@@ -823,6 +831,7 @@ function vSettings(){
   <div class="card pad" style="margin-top:10px;display:flex;flex-direction:column;gap:10px"><div class="two"><label>New account name<input id="na-name" placeholder="HDFC Regalia" autocomplete="off"></label><label>Type<select id="na-type"><option value="card">Credit card</option><option value="bank">Bank account</option><option value="cash">Cash</option></select></label></div><div class="btns"><span class="grow"></span><button class="btn primary" data-act="addacc">Add account</button></div></div></section>
   <section><div class="sec-h"><h2>Your month</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><p class="hint">A new month starts on the day your salary arrives. If it comes on the 28th, spending from the 29th onward counts in the next month. Tell the app with “salary aayi” or tick “This is my monthly salary” on a money-in entry.</p><label class="check"><input type="checkbox" id="cal-months" ${S.calendarMonths?'checked':''}> Use plain calendar months instead (1st to last day)</label></div></section>
   <section><div class="sec-h"><h2>Backup and restore</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><p class="hint">Your diary is saved on this phone only. Save a backup file now and then and keep it in Drive, iCloud or WhatsApp-to-self. Restoring it on a new phone brings everything back. ${S.lastBackup?'Last backup: '+new Date(S.lastBackup).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+'.':'No backup yet.'}</p><div class="btns"><button class="btn primary" data-act="export">Save backup file</button><label class="btn" style="color:var(--ink);font-size:15px;cursor:pointer;flex-direction:row">Restore from file<input id="im-file" type="file" accept="application/json,.json" hidden></label></div></div></section>
+  <section><div class="sec-h"><h2>Download as a diary page</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><p class="hint">Get your entries in the same style as your paper diary: date, what, amount, with each account’s balance at the end. It opens in any notes app and can be printed.</p><div class="btns"><button class="btn primary" data-act="diary-month">This month</button><button class="btn" data-act="diary-all">All months</button></div></div></section>
   <section><div class="sec-h"><h2>Bring in diary lines</h2></div><p class="sub">Paste lines as you wrote them, like “08/12- Milk :- 120/-”. Each becomes a spent entry on the account you pick.</p><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><label>Account<select id="im-acc">${opts}</select></label><label>Lines<textarea id="im-text" rows="5" placeholder="08/12- Milk :- 120/-&#10;10/12- Petrol :- 800/-"></textarea></label><div class="btns"><span class="grow"></span><button class="btn primary" data-act="import">Import lines</button></div></div></section>
   <section><div class="sec-h"><h2>Auto-category</h2></div><div class="card pad"><p class="hint" style="margin-bottom:10px">When you change a category it remembers that word. You have taught it ${lc} ${lc===1?'thing':'things'}. Words it does not know go to Other until you pick a category.</p><button class="btn small" data-act="forget" ${lc?'':'disabled'}>Forget what I taught it</button></div></section>
   <p class="hint">Nothing leaves this phone. There is no account, no server and no tracking, so only a backup file can move your diary to another phone.</p>`;
@@ -1042,6 +1051,47 @@ async function exportBackup(){
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Rupee diary backup'});markBackup();return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);markBackup();
 }
+function ddmm(d){const [y,m,dd]=d.split('-');return dd+'/'+m}
+function num(n){return Math.round(Math.abs(n)*100)/100}
+function diaryText(all){
+  const ps=all?periods():[curPeriod()];
+  const out=[];
+  out.push('RUPEE DIARY'+(all?' (all months)':''));out.push('Saved '+new Date().toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}));out.push('');
+  for(const p of ps){
+    if(!p)continue;
+    out.push('==== '+p.label+'  ('+rangeText(p)+') ====');out.push('');
+    const ms=monthStart(p);out.push('Month started with: '+num(ms.total)+'/-  ('+num(ms.carry)+' carried over'+(ms.sal?' + '+num(ms.sal)+' salary':'')+')');out.push('');
+    for(const a of S.accounts){
+      const rows=S.tx.filter(t=>inP(t.date,p)&&(t.accountId===a.id||t.toAccountId===a.id)).sort(sortTx);
+      if(!rows.length)continue;
+      const card=a.type==='card',open=balanceAt(a,p.start);
+      out.push(a.name+(card?' (credit card)':a.type==='cash'?' (cash)':''));
+      out.push(card?'Owed at start: '+num(open)+'/-':'Opening: '+num(open)+'/-');
+      let tot=0;
+      for(const t of rows){
+        const dl=delta(a,t),inflow=card?dl<0:dl>0;
+        let label=t.note||'';
+        if(t.type==='transfer')label=t.toAccountId===a.id?'Received from '+(accById(t.accountId)||{name:'account'}).name:(card?'Bill paid':'Paid to '+(accById(t.toAccountId)||{name:'account'}).name);
+        else if(t.type==='refund')label='Refund: '+label;
+        else if(t.type==='income'&&!label)label='Money in';
+        out.push(ddmm(t.date)+'- '+label+' :- '+(inflow?'+':'')+num(t.amount)+'/-');
+        if(t.type==='expense')tot+=t.amount;
+      }
+      out.push((card?'Owed ':'A/c ')+num(balanceAt(a,p.end===FAR?null:p.end))+'/-'+(tot?'    (spent '+num(tot)+')':''));
+      out.push('');
+    }
+  }
+  return out.join('\n');
+}
+async function shareOrDownload(file,title,after){
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title});after&&after();return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);after&&after();
+}
+function exportDiary(all){
+  const txt=diaryText(all),p=curPeriod();
+  const name='rupee-diary-'+(all?'all':(p.label||'month').replace(/\s+/g,'-'))+'-'+todayStr()+'.txt';
+  shareOrDownload(new File([txt],name,{type:'text/plain'}),'Rupee diary',()=>toast('Diary file ready.'));
+}
 async function restoreFile(file){
   try{
     const x=JSON.parse(await file.text());
@@ -1083,7 +1133,7 @@ function tourSlides(){return [
 let tourI=0;
 function tourPaint(){
   const sl=tourSlides(),s=sl[tourI],last=tourI===sl.length-1;
-  $('ov-tour').innerHTML=`<div class="tr-card" role="dialog" aria-modal="true" aria-label="Quick tour"><button class="tr-skip" data-tr="skip">${last?'':'Skip'}</button><div class="tr-stage" key="${tourI}">${s.s}</div><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p><div class="tr-dots">${sl.map((_,i)=>`<button data-tr="go" data-i="${i}" aria-label="Step ${i+1}" aria-current="${i===tourI}"></button>`).join('')}</div><div class="btns"><button class="btn" data-tr="back" ${tourI?'':'disabled'}>Back</button><span class="grow"></span><button class="btn primary" data-tr="${last?'skip':'next'}">${last?'Start using it':'Next'}</button></div></div>`;
+  $('ov-tour').innerHTML=`<div class="tr-card" role="dialog" aria-modal="true" aria-label="Quick tour"><div class="tr-top"><span>${tourI+1} of ${sl.length}</span>${last?'':'<button class="tr-skip" data-tr="skip">Skip tour</button>'}</div><div class="tr-stage" key="${tourI}">${s.s}</div><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p><div class="tr-dots">${sl.map((_,i)=>`<button data-tr="go" data-i="${i}" aria-label="Step ${i+1}" aria-current="${i===tourI}"></button>`).join('')}</div><div class="btns"><button class="btn" data-tr="back" ${tourI?'':'disabled'}>Back</button><span class="grow"></span><button class="btn primary" data-tr="${last?'skip':'next'}">${last?'Start using it':'Next'}</button></div></div>`;
 }
 function openTour(){
   if(!$('ov-tour')){const o=document.createElement('div');o.id='ov-tour';o.className='overlay tour';document.body.appendChild(o);
@@ -1109,6 +1159,8 @@ document.addEventListener('click',e=>{
   else if(act==='pick'){ledgerAcc=id;render()}
   else if(act==='goto')go(id);
   else if(act==='tour')openTour();
+  else if(act==='diary-month')exportDiary(false);
+  else if(act==='diary-all')exportDiary(true);
   else if(act==='filter'){actFilter=id;render()}
   else if(act==='addcard'){go('settings');setTimeout(()=>{const i=$('na-name');if(i){i.scrollIntoView({block:'center'});i.focus()}},80)}
   else if(act==='export')exportBackup();
