@@ -313,6 +313,11 @@ label input{width:100%;box-sizing:border-box}
 .month span#m-label small{font:500 10px var(--font-ui,inherit);color:var(--muted)}
 .month span#m-label small{font-family:'IBM Plex Sans',system-ui,sans-serif;font-weight:500}
 
+button.startrow{width:100%;border:0;color:inherit;text-align:left;position:relative;font:inherit}
+.hero .editchip{flex:none;background:rgba(255,255,255,.22);font-size:11px;font-weight:600;padding:4px 10px;border-radius:99px}
+
+.setrow:not(.cardrow) .hint.cyc{grid-column:1/-1;margin:0}
+
 </style>
 </head>
 <body>
@@ -765,7 +770,7 @@ function vHome(){
   if(S.tx.length&&(!S.lastBackup||Date.now()-S.lastBackup>14*864e5))
     h+=`<div class="note">${S.lastBackup?'It has been a while since your last backup.':'You have not backed up yet.'} Your diary lives only on this phone. <button class="btn small" style="margin-left:6px" data-act="export">Back up now</button></div>`;
   const salDate=ms.sal>0?dShort(p.start):'';
-  const startChips=`<div class="startrow"><div><small>Carried over from last month</small><b>${fmt(ms.carry)}</b></div><div class="plus">+</div><div><small>${ms.sal>0?'Salary · '+esc(salDate):'Salary'}</small><b>${ms.sal>0?fmt(ms.sal):'not added yet'}</b></div></div>${ms.sal>0?'':`<div class="startnote">Add your salary as “salary 80000” so a new month can start from that day.</div>`}`;
+  const startChips=`<button type="button" class="startrow" data-act="mstart" aria-label="Edit money left and salary"><div><small>Carried over from last month</small><b>${fmt(ms.carry)}</b></div><div class="plus">+</div><div><small>${ms.sal>0?'Salary · '+esc(salDate):'Salary'}</small><b>${ms.sal>0?fmt(ms.sal):'not added yet'}</b></div><span class="editchip">Edit</span></button>${ms.sal>0?'':`<div class="startnote">Tap the box above to enter what was left and this month’s salary.</div>`}`;
   h+=`<section class="hero"><div class="t"><span>Spent in ${esc(p.label)}</span><span>${esc(rangeText(p))}</span></div><div class="amt">${fmt(st.spent)}</div>${avail>0?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}<div class="row3"><div><small>Month started with</small><b>${fmt(ms.total)}</b></div><div><small>${left>=0?'Left':'Over by'}</small><b>${fmt(Math.abs(left))}</b></div><div><small>Per day</small><b>${fmtC(Math.round(st.spent/daysN))}</b></div></div>${startChips}${st.income-ms.sal>0?`<div class="startnote">${fmt(st.income-ms.sal)} other money came in this month.</div>`:''}</section>`;
   // accounts
   const cards=S.accounts.map((a,i)=>{
@@ -849,7 +854,7 @@ function vSettings(){
   const accRows=S.accounts.map(a=>{
     const nm=`<label>Name<input data-f="name" data-id="${esc(a.id)}" value="${esc(a.name)}"></label>`;
     const rm=`<button class="btn small danger" data-act="delacc" data-id="${esc(a.id)}">Remove</button>`;
-    if(a.type!=='card')return `<div class="setrow">${nm}<label>Balance before first entry (₹)<input data-f="opening" data-id="${esc(a.id)}" inputmode="decimal" value="${a.opening||0}"></label>${rm}</div>`;
+    if(a.type!=='card')return `<div class="setrow">${nm}<label>Balance today (₹)<input data-f="balnow" data-id="${esc(a.id)}" inputmode="decimal" value="${Math.round(balanceAt(a)*100)/100}"></label>${rm}<p class="hint cyc">What is in this account right now. If it does not match your bank, type the real amount here and I fix the rest.</p></div>`;
     const tot=(+a.openBilled||0)+(+a.openUnb||0);
     return `<div class="setrow cardrow">${nm}${rm}<div class="two cyc"><label>Statement day (1-31)<input data-f="stmtDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 20" value="${a.stmtDay||''}"></label><label>Due day (1-31)<input data-f="dueDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 8" value="${a.dueDay||''}"></label><label>Bill already generated, not paid (₹)<input data-f="openBilled" data-id="${esc(a.id)}" inputmode="decimal" placeholder="0" value="${a.openBilled||''}"></label><label>Spent after that statement (₹)<input data-f="openUnb" data-id="${esc(a.id)}" inputmode="decimal" placeholder="0" value="${a.openUnb||''}"></label></div><p class="hint cyc">Total owed when you started: <b>${fmt(tot)}</b>. Fill these once, as they are today. New entries add on top.</p></div>`;
   }).join('');
@@ -858,7 +863,7 @@ function vSettings(){
   return `<section><div class="sec-h"><h2>How to use</h2></div><div class="card pad tourcard"><div class="tc-art"><span>🎙️</span><span>🏷️</span><span>💳</span></div><div><b>Quick tour</b><p class="hint">A 6-step animated walkthrough of what each part does.</p></div><button class="btn primary" data-act="tour">Watch</button></div></section>
   <section><div class="sec-h"><h2>Accounts and cards</h2></div><p class="sub">Say or type a card’s name in an entry and it picks that card. With no name it uses the last one you used.</p><div class="card list">${accRows||emptyBox('No accounts yet.')}</div>
   <div class="card pad" style="margin-top:10px;display:flex;flex-direction:column;gap:10px"><div class="two"><label>New account name<input id="na-name" placeholder="HDFC Regalia" autocomplete="off"></label><label>Type<select id="na-type"><option value="card">Credit card</option><option value="bank">Bank account</option><option value="cash">Cash</option></select></label></div><div class="btns"><span class="grow"></span><button class="btn primary" data-act="addacc">Add account</button></div></div></section>
-  <section><div class="sec-h"><h2>Your month</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><p class="hint">A new month starts on the day your salary arrives. If it comes on the 28th, spending from the 29th onward counts in the next month. Tell the app with “salary aayi” or tick “This is my monthly salary” on a money-in entry.</p><label class="check"><input type="checkbox" id="cal-months" ${S.calendarMonths?'checked':''}> Use plain calendar months instead (1st to last day)</label></div></section>
+  <section><div class="sec-h"><h2>Your month</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="btns"><button class="btn primary" data-act="mstart">Set money left and salary</button></div><p class="hint">A new month starts on the day your salary arrives. If it comes on the 28th, spending from the 29th onward counts in the next month. Tell the app with “salary aayi” or tick “This is my monthly salary” on a money-in entry.</p><label class="check"><input type="checkbox" id="cal-months" ${S.calendarMonths?'checked':''}> Use plain calendar months instead (1st to last day)</label></div></section>
   <section><div class="sec-h"><h2>Backup and restore</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><p class="hint">Your diary is saved on this phone only. Save a backup file now and then and keep it in Drive, iCloud or WhatsApp-to-self. Restoring it on a new phone brings everything back. ${S.lastBackup?'Last backup: '+new Date(S.lastBackup).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+'.':'No backup yet.'}</p><div class="btns"><button class="btn primary" data-act="export">Save backup file</button><label class="btn" style="color:var(--ink);font-size:15px;cursor:pointer;flex-direction:row">Restore from file<input id="im-file" type="file" accept="application/json,.json" hidden></label></div></div></section>
   <section><div class="sec-h"><h2>Download as a diary page</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><p class="hint">Get your entries in the same style as your paper diary: date, what, amount, with each account’s balance at the end. It opens in any notes app and can be printed.</p><div class="btns"><button class="btn primary" data-act="diary-month">This month</button><button class="btn" data-act="diary-all">All months</button></div></div></section>
   <section><div class="sec-h"><h2>Bring in diary lines</h2></div><p class="sub">Paste lines as you wrote them, like “08/12- Milk :- 120/-”. Each becomes a spent entry on the account you pick.</p><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><label>Account<select id="im-acc">${opts}</select></label><label>Lines<textarea id="im-text" rows="5" placeholder="08/12- Milk :- 120/-&#10;10/12- Petrol :- 800/-"></textarea></label><div class="btns"><span class="grow"></span><button class="btn primary" data-act="import">Import lines</button></div></div></section>
@@ -969,6 +974,35 @@ function deleteFromSheet(){
 }
 
 /* ================= typing and voice ================= */
+function bankAcc(){return S.accounts.find(a=>a.type==='bank')||S.accounts.find(a=>a.type!=='card')}
+function openMonthStart(){
+  const p=curPeriod(),ms=monthStart(p),has=ms.sal>0,b=bankAcc();
+  if(!b){toast('Add a bank account first.');return}
+  $('toast').hidden=true;
+  $('sh-type').innerHTML=`<div class="grab"></div><h2>Month start</h2><p class="hint" style="margin-top:-4px">Each month only the salary is new. “Money left” is simply last month’s closing balance, and I fill it myself once you have a previous month. Change it only the first time or if it is wrong.</p>
+  <label>Money left from last month (₹)<input id="ms-carry" inputmode="decimal" value="${Math.round(ms.carry*100)/100||''}" placeholder="e.g. 20000"></label>
+  <label>This month’s salary (₹)<input id="ms-sal" inputmode="decimal" value="${has?ms.sal:''}" placeholder="e.g. 80000"></label>
+  <label>Salary credited on<input id="ms-date" type="date" max="${todayStr()}" value="${has?p.start:todayStr()}"></label>
+  <p class="hint">Into: ${esc(b.name)}. Leave salary empty if it has not come yet.</p>
+  <div class="btns"><button class="btn" data-act="close-type">Cancel</button><span class="grow"></span><button class="btn primary" data-act="mstart-save">Save</button></div>`;
+  $('ov-type').hidden=false;
+}
+function saveMonthStart(){
+  const num=v=>{const x=parseFloat(String(v).replace(/,/g,''));return isNaN(x)?0:x};
+  const carry=num($('ms-carry').value),sal=num($('ms-sal').value);let date=$('ms-date').value||todayStr();if(date>todayStr())date=todayStr();
+  const p=curPeriod(),b=bankAcc();
+  let t=S.tx.find(x=>x.type==='income'&&x.salary&&x.date===p.start&&p.salary);
+  if(sal>0&&!t){const m=S.tx.find(x=>x.type==='income'&&!x.salary&&Math.abs(x.amount-sal)<0.01&&x.date>=p.start);if(m){m.salary=true;m.date=date;t=m}}
+  if(sal>0){
+    if(t){t.amount=sal;t.date=date;t.accountId=t.accountId||b.id}
+    else{t={kind:'tx',id:uid(),date,type:'income',amount:sal,note:'Salary',category:'income',accountId:b.id,toAccountId:null,salary:true,createdAt:Date.now()};S.tx.push(t)}
+  }else if(t){S.tx=S.tx.filter(x=>x!==t)}
+  let cur=0;for(const a of S.accounts)if(a.type!=='card')cur+=balanceAt(a,date);
+  b.opening=(+b.opening||0)+(carry-cur);
+  S.onboarded=true;localSave();closeType();pkey=null;
+  const np=periods().find(x=>x.start===date&&x.salary);if(sal>0&&np)pkey=np.start;
+  render();toast(sal>0?'Saved. Month started with '+fmt(carry+sal)+'.':'Saved. Money left: '+fmt(carry)+'.');
+}
 function openType(prefill){
   $('toast').hidden=true;
   $('sh-type').innerHTML=`<div class="grab"></div><h2>Add an entry</h2><input id="t-in" type="text" autocomplete="off" enterkeyhint="send" placeholder="1000 momos yes bank" aria-label="Entry" value="${esc(prefill||'')}"><p class="hint">${isIOS?'Tap the microphone on your keyboard to speak. Hindi and English both work.':'Type it the way you would say it.'}</p><div class="examples">${['1000 momos','500 ka doodh','salary aayi 80000','petrol 400 cash','paid HDFC bill 5000'].map(x=>`<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="btns"><button class="btn" data-act="close-type">Cancel</button><span class="grow"></span><button class="btn primary" data-act="submit-type">Add</button></div>`;
@@ -1194,6 +1228,8 @@ document.addEventListener('click',e=>{
   else if(act==='pick'){ledgerAcc=id;render()}
   else if(act==='goto')go(id);
   else if(act==='tour')openTour();
+  else if(act==='mstart')openMonthStart();
+  else if(act==='mstart-save')saveMonthStart();
   else if(act==='diary-month')exportDiary(false);
   else if(act==='diary-all')exportDiary(true);
   else if(act==='filter'){actFilter=id;render()}
@@ -1231,6 +1267,7 @@ document.addEventListener('change',e=>{
   if(el.dataset.f==='name'){const v=el.value.trim();if(v)a.name=v}
   else if(el.dataset.f==='stmtDay'||el.dataset.f==='dueDay'){const v=parseInt(el.value,10);a[el.dataset.f]=v>=1&&v<=31?v:null;pkey=null;if(a.type==='card'){setCardOpening(a);localSave();return}}
   else if(el.dataset.f==='openBilled'||el.dataset.f==='openUnb'){const v=parseFloat(String(el.value).replace(/,/g,''));a[el.dataset.f]=isNaN(v)?0:v;setCardOpening(a);localSave();const tb=el.closest('.setrow')?.querySelector('.hint.cyc b');if(tb)tb.textContent=fmt(a.opening);return}
+  else if(el.dataset.f==='balnow'){const v=parseFloat(String(el.value).replace(/,/g,''));if(!isNaN(v)){a.opening=(+a.opening||0)+(v-balanceAt(a));pkey=null}}
   else if(el.dataset.f==='opening'){const v=parseFloat(String(el.value).replace(/,/g,''));a.opening=isNaN(v)?0:v}
   localSave();
 });
