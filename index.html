@@ -318,6 +318,16 @@ button.startrow{width:100%;border:0;color:inherit;text-align:left;position:relat
 
 .setrow:not(.cardrow) .hint.cyc{grid-column:1/-1;margin:0}
 
+.bpay{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:10px}
+.bpay .hint{flex:1;font-size:11.5px;margin:0}
+.btn.payb{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.tr-payb{background:var(--accent);color:var(--accent-ink);font-weight:600;padding:9px 22px;border-radius:12px;animation:trTap var(--c) infinite}
+.tr-paid{position:absolute;right:26px;top:34px;background:var(--in);color:#fff;font-weight:700;padding:6px 12px;border-radius:10px;opacity:0;transform:rotate(-6deg);animation:trStamp var(--c) infinite}
+.tr-amt{animation:trStrike var(--c) infinite}
+@keyframes trTap{0%,30%{transform:scale(1)}38%{transform:scale(.88)}46%,100%{transform:scale(1)}}
+@keyframes trStamp{0%,44%{opacity:0;transform:scale(1.6) rotate(-6deg)}54%,92%{opacity:1;transform:scale(1) rotate(-6deg)}100%{opacity:0}}
+@keyframes trStrike{0%,44%{opacity:1;text-decoration:none}54%,92%{opacity:.35;text-decoration:line-through}100%{opacity:1}}
+
 </style>
 </head>
 <body>
@@ -671,14 +681,41 @@ function cardCycle(a){
 function daysUntil(d){const [y,m,dd]=d.split('-').map(Number),[ty,tm,td]=todayStr().split('-').map(Number);return Math.round((new Date(y,m-1,dd)-new Date(ty,tm-1,td))/864e5)}
 function dueText(c){if(!c.due)return '';const n=daysUntil(c.due);return 'due '+dShort(c.due)+(n===0?' (today)':n===1?' (tomorrow)':n>1&&n<=10?' (in '+n+' days)':'')}
 function billsHtml(only){
-  const list=S.accounts.filter(a=>a.type==='card'&&(!only||a.id===only)).map(a=>({a,c:cardCycle(a)}));
-  const withC=list.filter(x=>x.c);
-  if(!withC.length){return only?'':`<section><div class="sec-h"><h2>Card bills</h2><button data-act="goto" data-id="settings">Set dates</button></div><div class="card pad"><p class="hint">Add each card’s statement day and due day in More, and I will show the bill that is already generated and the new spending after it.</p></div></section>`}
-  withC.sort((x,y)=>(x.c.due||'z').localeCompare(y.c.due||'z'));
-  const rows=withC.map(({a,c})=>{
+  const cards=S.accounts.filter(a=>a.type==='card'&&(!only||a.id===only)).map(a=>({a,c:cardCycle(a)}));
+  if(!cards.length)return '';
+  const withC=cards.filter(x=>x.c).sort((x,y)=>(x.c.due||'z').localeCompare(y.c.due||'z')),plain=cards.filter(x=>!x.c);
+  const pay=a=>`<button class="btn small payb" data-act="paybill" data-id="${esc(a.id)}">Pay bill</button>`;
+  let rows=withC.map(({a,c})=>{
     const urgent=c.billed>0&&c.due&&daysUntil(c.due)<=3;
-    return `<div class="bill${urgent?' urgent':''}"><div class="bn"><b>${esc(a.name)}</b><i>Statement ${esc(dShort(c.last))} · next ${esc(dShort(c.next))}</i></div><div class="bm"><span><small>Bill generated</small><b>${c.billed>0?fmt(c.billed):'Paid'}</b><i>${c.billed>0?esc(dueText(c)):''}</i></span><span><small>New since statement</small><b>${fmt(c.unbilled)}</b><i>comes in the next bill</i></span></div></div>`}).join('');
-  return `<section><div class="sec-h"><h2>Card bills</h2></div><div class="card list">${rows}</div></section>`;
+    return `<div class="bill${urgent?' urgent':''}"><div class="bn"><b>${esc(a.name)}</b><i>Statement ${esc(dShort(c.last))} · next ${esc(dShort(c.next))}</i></div><div class="bm"><span><small>Bill generated</small><b>${c.billed>0?fmt(c.billed):'Paid'}</b><i>${c.billed>0?esc(dueText(c)):''}</i></span><span><small>New since statement</small><b>${fmt(c.unbilled)}</b><i>comes in the next bill</i></span></div><div class="bpay">${pay(a)}</div></div>`}).join('');
+  rows+=plain.map(({a})=>`<div class="bill"><div class="bn"><b>${esc(a.name)}</b><i>Owed ${fmt(balanceAt(a))}</i></div><div class="bpay"><span class="hint">Set the statement day in More to see bill and new spending separately.</span>${pay(a)}</div></div>`).join('');
+  return `<section><div class="sec-h"><h2>Card bills</h2>${only?'':'<button data-act="goto" data-id="settings">Set dates</button>'}</div><div class="card list">${rows}</div></section>`;
+}
+function openPayBill(id){
+  const a=accById(id);if(!a)return;
+  const c=cardCycle(a),owed=Math.max(0,balanceAt(a)),bill=c?c.billed:owed;
+  const froms=S.accounts.filter(x=>x.type!=='card');
+  if(!froms.length){toast('Add a bank account to pay from.');return}
+  const def=(accById(S.lastAcc)&&accById(S.lastAcc).type!=='card'?S.lastAcc:(froms.find(x=>x.type==='bank')||froms[0]).id);
+  $('toast').hidden=true;
+  const chips=[];if(bill>0)chips.push([bill,c?'Generated bill':'Full amount']);if(c&&owed>bill+0.5)chips.push([owed,'Everything owed']);
+  $('sh-type').innerHTML=`<div class="grab"></div><h2>Pay ${esc(a.name)} bill</h2><p class="hint" style="margin-top:-4px">${c&&c.billed>0?'Generated bill '+fmt(c.billed)+(c.due?', '+esc(dueText(c)):'')+'. ':''}Total owed on this card: ${fmt(owed)}.</p>
+  <div class="examples" id="pb-chips">${chips.map(([v,l])=>`<button type="button" data-pbamt="${v}">${esc(l)} ${fmt(v)}</button>`).join('')}</div>
+  <label>Amount paid (₹)<input id="pb-amt" inputmode="decimal" value="${bill>0?Math.round(bill*100)/100:''}" placeholder="0"></label>
+  <label>Paid from<select id="pb-from">${froms.map(x=>`<option value="${esc(x.id)}" ${x.id===def?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
+  <label>Date<input id="pb-date" type="date" max="${todayStr()}" value="${todayStr()}"></label>
+  <div class="btns"><button class="btn" data-act="close-type">Cancel</button><span class="grow"></span><button class="btn primary" data-act="paybill-save" data-id="${esc(a.id)}">Save payment</button></div>`;
+  $('ov-type').hidden=false;
+}
+function savePayBill(id){
+  const a=accById(id),amt=parseFloat(String($('pb-amt').value).replace(/,/g,''));
+  if(!a||!(amt>0)){toast('Enter the amount you paid.');return}
+  let date=$('pb-date').value||todayStr();if(date>todayStr())date=todayStr();
+  const from=$('pb-from').value;
+  S.tx.push({kind:'tx',id:uid(),date,type:'transfer',amount:amt,note:a.name+' bill',category:null,accountId:from,toAccountId:a.id,createdAt:Date.now()});
+  S.lastAcc=from;localSave();closeType();pkey=null;render();
+  const c=cardCycle(a),left=Math.max(0,balanceAt(a));
+  toast(`Paid ${fmt(amt)} to ${a.name}.`+(c?(c.billed>0?` Bill left ${fmt(c.billed)}.`:' Bill is fully paid.'):` Still owed ${fmt(left)}.`));
 }
 function balanceAt(acc,before){let b=+acc.opening||0;for(const t of S.tx){if(before&&t.date>=before)continue;b+=delta(acc,t)}return b}
 function monthStart(p){
@@ -1194,6 +1231,8 @@ function tourSlides(){return [
   s:`<div class="tr-scene"><div class="tr-tl"><div class="a"><span>Dec</span></div><div class="b"><span>Jan</span></div><div class="pin">₹ salary<br>28th</div></div><div class="tr-cap">29th, 30th, 31st move to January</div></div>`},
  {t:'Card bills, split in two',d:'Add each card’s statement day and due day in More. The bill already generated and the new spending after it are shown separately.',
   s:`<div class="tr-scene"><div class="tr-bill b1"><small>Bill generated</small><b>₹25,517</b><i>due 8 Jan</i></div><div class="tr-line"><span>statement day</span></div><div class="tr-bill b2"><small>New since statement</small><div class="tr-bar"><i></i></div><div class="tr-pops"><span>+ ₹450</span><span>+ ₹1,200</span><span>+ ₹320</span></div></div></div>`},
+ {t:'Pay the bill in one tap',d:'On Home, under Card bills, tap Pay bill. Pick the amount (full or part) and the account it came from. The bill shrinks and your bank balance drops.',
+  s:`<div class="tr-scene"><div class="tr-bill b1"><small>Bill generated</small><b class="tr-amt">₹25,517</b><i>due 8 Jan</i></div><div class="tr-payb">Pay bill</div><div class="tr-paid">Paid ✓</div></div>`},
  {t:'Made a mistake?',d:'Tap Undo right after saving. Tap any entry later to edit it, move it to another card or delete it.',
   s:`<div class="tr-scene"><div class="tr-row tr-r2"><i class="tr-ic">🛒</i><b>Groceries<small>Today · Home</small></b><em>₹820</em></div><div class="tr-toast">Saved ₹820 <u>Undo</u></div></div>`},
  {t:'Keep a backup',d:'Everything is saved only on this phone. Save a backup file from More once in a while and keep it in Drive, iCloud or WhatsApp to yourself.',
@@ -1228,6 +1267,8 @@ document.addEventListener('click',e=>{
   else if(act==='pick'){ledgerAcc=id;render()}
   else if(act==='goto')go(id);
   else if(act==='tour')openTour();
+  else if(act==='paybill')openPayBill(id);
+  else if(act==='paybill-save')savePayBill(id);
   else if(act==='mstart')openMonthStart();
   else if(act==='mstart-save')saveMonthStart();
   else if(act==='diary-month')exportDiary(false);
@@ -1275,6 +1316,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.id==='t-in'){e.preventDefault();const v=e.target.value;closeType();submitText(v)}
   if(e.key==='Escape'){if(!$('ov-entry').hidden)closeSheet();else if(!$('ov-type').hidden)closeType();else if(!$('ov-listen').hidden)closeListen();else if($('ov-tour')&&!$('ov-tour').hidden)closeTour()}
 });
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pbamt]');if(b&&$('pb-amt'))$('pb-amt').value=b.dataset.pbamt});
 document.querySelectorAll('nav .tab').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));
 $('fab').addEventListener('click',fabClick);
 $('kbd').addEventListener('click',()=>S.accounts.length?openType():showSetup());
