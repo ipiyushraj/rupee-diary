@@ -299,6 +299,11 @@ label input{width:100%;box-sizing:border-box}
 
 .hero .startline{margin-top:10px;font-size:11.5px;opacity:.8}
 
+.setrow.cardrow{grid-template-columns:minmax(0,1fr) auto}
+.setrow .hint.cyc{grid-column:1/-1;margin:0}
+@media (max-width:480px){.setrow.cardrow{grid-template-columns:1fr}}
+.two.cyc{align-items:end}
+
 </style>
 </head>
 <body>
@@ -583,6 +588,7 @@ const todayStr=()=>ymd(new Date());
 const LS='rupee-diary-v1';
 function localSave(){PC=null;try{localStorage.setItem(LS,JSON.stringify({accounts:S.accounts,tx:S.tx,learned:S.learned,lastAcc:S.lastAcc,lastBackup:S.lastBackup,onboarded:S.onboarded,calendarMonths:S.calendarMonths}))}catch(e){toast('Could not save. Phone storage may be full.')}}
 function migrate(){
+  S.accounts.forEach(a=>{if(a.type==='card'&&a.openBilled===undefined){a.openBilled=Math.max(0,+a.opening||0);a.openUnb=0;a.openCycle=null}});
   S.tx.forEach(t=>{if(t.type==='income'&&t.salary===undefined&&/salary|सैलरी/i.test(t.note||''))t.salary=true});
 }
 function localLoad(){
@@ -630,14 +636,21 @@ function stepPeriod(n){const ps=periods(),i=ps.indexOf(curPeriod())+n;if(i>=0&&i
 /* ================= numbers ================= */
 function dim(y,m){return new Date(y,m+1,0).getDate()}
 function dayIn(y,m,d){const dt=new Date(y,m,1);return ymd(new Date(dt.getFullYear(),dt.getMonth(),Math.min(d,dim(dt.getFullYear(),dt.getMonth()))))}
-function cardCycle(a){
+function lastStmt(a){
   const sd=+a.stmtDay;if(!(sd>=1&&sd<=31))return null;
   const td=todayStr(),[y,m]=td.split('-').map(Number);
-  let last=dayIn(y,m-1,sd);if(last>td)last=dayIn(y,m-2,sd);
+  let last=dayIn(y,m-1,sd);if(last>td)last=dayIn(y,m-2,sd);return last;
+}
+function setCardOpening(a){
+  a.openBilled=Math.max(0,+a.openBilled||0);a.openUnb=Math.max(0,+a.openUnb||0);
+  a.opening=a.openBilled+a.openUnb;a.openCycle=a.openUnb>0?lastStmt(a):null;
+}
+function cardCycle(a){
+  const last=lastStmt(a);if(!last)return null;const sd=+a.stmtDay;
   const next=(()=>{const [ly,lm]=last.split('-').map(Number);return dayIn(ly,lm,sd)})();
   let due=null;const dd=+a.dueDay;
   if(dd>=1&&dd<=31){const [ly,lm]=last.split('-').map(Number);due=dayIn(ly,lm-1,dd);if(due<=last)due=dayIn(ly,lm,dd)}
-  let unbilled=0;for(const t of S.tx){if(t.date>last&&t.type!=='transfer'&&(t.accountId===a.id))unbilled+=delta(a,t)}
+  let unbilled=(a.openCycle&&a.openCycle===last)?(+a.openUnb||0):0;for(const t of S.tx){if(t.date>last&&t.type!=='transfer'&&(t.accountId===a.id))unbilled+=delta(a,t)}
   const bal=balanceAt(a),billed=Math.max(0,bal-Math.max(0,unbilled));
   return {last,next,due,unbilled:Math.max(0,unbilled),billed,bal};
 }
@@ -823,7 +836,13 @@ function vReport(){
   <section><div class="sec-h"><h2>Biggest expenses</h2></div><div class="card list">${top||emptyBox('Nothing yet.')}</div></section>`;
 }
 function vSettings(){
-  const accRows=S.accounts.map(a=>`<div class="setrow"><label>Name<input data-f="name" data-id="${esc(a.id)}" value="${esc(a.name)}"></label><label>${a.type==='card'?'Owed before first entry':'Balance before first entry'} (₹)<input data-f="opening" data-id="${esc(a.id)}" inputmode="decimal" value="${a.opening||0}"></label><button class="btn small danger" data-act="delacc" data-id="${esc(a.id)}">Remove</button>${a.type==='card'?`<div class="two cyc"><label>Statement day (1-31)<input data-f="stmtDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 20" value="${a.stmtDay||''}"></label><label>Due day (1-31)<input data-f="dueDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 8" value="${a.dueDay||''}"></label></div>`:''}</div>`).join('');
+  const accRows=S.accounts.map(a=>{
+    const nm=`<label>Name<input data-f="name" data-id="${esc(a.id)}" value="${esc(a.name)}"></label>`;
+    const rm=`<button class="btn small danger" data-act="delacc" data-id="${esc(a.id)}">Remove</button>`;
+    if(a.type!=='card')return `<div class="setrow">${nm}<label>Balance before first entry (₹)<input data-f="opening" data-id="${esc(a.id)}" inputmode="decimal" value="${a.opening||0}"></label>${rm}</div>`;
+    const tot=(+a.openBilled||0)+(+a.openUnb||0);
+    return `<div class="setrow cardrow">${nm}${rm}<div class="two cyc"><label>Statement day (1-31)<input data-f="stmtDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 20" value="${a.stmtDay||''}"></label><label>Due day (1-31)<input data-f="dueDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 8" value="${a.dueDay||''}"></label><label>Bill already generated, not paid (₹)<input data-f="openBilled" data-id="${esc(a.id)}" inputmode="decimal" placeholder="0" value="${a.openBilled||''}"></label><label>Spent after that statement (₹)<input data-f="openUnb" data-id="${esc(a.id)}" inputmode="decimal" placeholder="0" value="${a.openUnb||''}"></label></div><p class="hint cyc">Total owed when you started: <b>${fmt(tot)}</b>. Fill these once, as they are today. New entries add on top.</p></div>`;
+  }).join('');
   const opts=S.accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
   const lc=Object.keys(S.learned).length;
   return `<section><div class="sec-h"><h2>How to use</h2></div><div class="card pad tourcard"><div class="tc-art"><span>🎙️</span><span>🏷️</span><span>💳</span></div><div><b>Quick tour</b><p class="hint">A 6-step animated walkthrough of what each part does.</p></div><button class="btn primary" data-act="tour">Watch</button></div></section>
@@ -1017,7 +1036,7 @@ let setupCards=[];
 function cardName(p){return ['Amazon Pay ICICI','Flipkart Axis','OneCard','Tata Neu','Paytm SBI'].includes(p)?p:p+' Card'}
 function paintSetupCards(){
   const box=$('su-list');if(!box)return;
-  box.innerHTML=setupCards.map((c,i)=>`<div class="two" style="align-items:end"><label>Card name<input data-su="name" data-i="${i}" value="${esc(c.name)}"></label><label>Owed right now (₹)<input data-su="owed" data-i="${i}" inputmode="decimal" placeholder="0" value="${c.owed||''}"></label></div><div class="two"><label>Statement day<input data-su="stmtDay" data-i="${i}" inputmode="numeric" placeholder="e.g. 20" value="${c.stmtDay||''}"></label><label>Due day<input data-su="dueDay" data-i="${i}" inputmode="numeric" placeholder="e.g. 8" value="${c.dueDay||''}"></label></div>`).join('');
+  box.innerHTML=setupCards.map((c,i)=>`<div class="two" style="align-items:end"><label>Card name<input data-su="name" data-i="${i}" value="${esc(c.name)}"></label><label>Statement day<input data-su="stmtDay" data-i="${i}" inputmode="numeric" placeholder="e.g. 20" value="${c.stmtDay||''}"></label></div><div class="two"><label>Due day<input data-su="dueDay" data-i="${i}" inputmode="numeric" placeholder="e.g. 8" value="${c.dueDay||''}"></label><span></span></div><div class="two"><label>Bill generated, not paid (₹)<input data-su="owed" data-i="${i}" inputmode="decimal" placeholder="0" value="${c.owed||''}"></label><label>Spent after statement (₹)<input data-su="unb" data-i="${i}" inputmode="decimal" placeholder="0" value="${c.unb||''}"></label></div>`).join('');
   document.querySelectorAll('#su-chips button').forEach(b=>b.setAttribute('aria-pressed',setupCards.some(c=>c.preset===b.dataset.p)));
 }
 function showSetup(){
@@ -1038,7 +1057,7 @@ function finishSetup(){
   const bal=parseFloat(String($('su-bal').value).replace(/,/g,''))||0;
   S.accounts=[{id:'bank',name:bank,type:'bank',opening:bal}];
   if($('su-cash').checked)S.accounts.push({id:'cash',name:'Cash',type:'cash',opening:0});
-  setupCards.forEach((c,i)=>{const n=(c.name||'').trim();if(n)S.accounts.push({id:'c'+(i+1)+Date.now().toString(36).slice(-3),name:n,type:'card',opening:parseFloat(String(c.owed).replace(/,/g,''))||0,stmtDay:(+c.stmtDay>=1&&+c.stmtDay<=31)?+c.stmtDay:null,dueDay:(+c.dueDay>=1&&+c.dueDay<=31)?+c.dueDay:null})});
+  setupCards.forEach((c,i)=>{const n=(c.name||'').trim();if(n)S.accounts.push({id:'c'+(i+1)+Date.now().toString(36).slice(-3),name:n,type:'card',openBilled:parseFloat(String(c.owed).replace(/,/g,''))||0,openUnb:parseFloat(String(c.unb||'').replace(/,/g,''))||0,opening:0,stmtDay:(+c.stmtDay>=1&&+c.stmtDay<=31)?+c.stmtDay:null,dueDay:(+c.dueDay>=1&&+c.dueDay<=31)?+c.dueDay:null});setCardOpening(S.accounts[S.accounts.length-1])});
   S.onboarded=true;localSave();$('ov-setup').hidden=true;render();
   toast('All set. Tap the mic and say your first entry.');setTimeout(()=>{let seen=false;try{seen=localStorage.getItem('rd-toured')}catch(e){}if(!seen)openTour()},500);
 }
@@ -1168,7 +1187,7 @@ document.addEventListener('click',e=>{
   else if(act==='forget'){S.learned={};localSave();render();toast('Forgot everything you taught it.')}
   else if(act==='addacc'){
     const name=$('na-name').value.trim();if(!name){toast('Give the account a name.');return}
-    S.accounts.push({id:'a'+Date.now().toString(36),name,type:$('na-type').value,opening:0,stmtDay:null,dueDay:null});
+    S.accounts.push({id:'a'+Date.now().toString(36),name,type:$('na-type').value,opening:0,openBilled:0,openUnb:0,openCycle:null,stmtDay:null,dueDay:null});
     S.onboarded=true;localSave();render();toast('Added '+name);
   }
   else if(act==='delacc'){
@@ -1194,7 +1213,8 @@ document.addEventListener('change',e=>{
   if(!el.dataset||!el.dataset.f)return;
   const a=accById(el.dataset.id);if(!a)return;
   if(el.dataset.f==='name'){const v=el.value.trim();if(v)a.name=v}
-  else if(el.dataset.f==='stmtDay'||el.dataset.f==='dueDay'){const v=parseInt(el.value,10);a[el.dataset.f]=v>=1&&v<=31?v:null;pkey=null}
+  else if(el.dataset.f==='stmtDay'||el.dataset.f==='dueDay'){const v=parseInt(el.value,10);a[el.dataset.f]=v>=1&&v<=31?v:null;pkey=null;if(a.type==='card'){setCardOpening(a);localSave();return}}
+  else if(el.dataset.f==='openBilled'||el.dataset.f==='openUnb'){const v=parseFloat(String(el.value).replace(/,/g,''));a[el.dataset.f]=isNaN(v)?0:v;setCardOpening(a);localSave();const tb=el.closest('.setrow')?.querySelector('.hint.cyc b');if(tb)tb.textContent=fmt(a.opening);return}
   else if(el.dataset.f==='opening'){const v=parseFloat(String(el.value).replace(/,/g,''));a.opening=isNaN(v)?0:v}
   localSave();
 });
