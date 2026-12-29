@@ -328,6 +328,10 @@ button.startrow{width:100%;border:0;color:inherit;text-align:left;position:relat
 @keyframes trStamp{0%,44%{opacity:0;transform:scale(1.6) rotate(-6deg)}54%,92%{opacity:1;transform:scale(1) rotate(-6deg)}100%{opacity:0}}
 @keyframes trStrike{0%,44%{opacity:1;text-decoration:none}54%,92%{opacity:.35;text-decoration:line-through}100%{opacity:1}}
 
+.stat i.sub{display:block;font-style:normal;font-size:11px;color:var(--muted);margin-top:3px;line-height:1.3}
+.recpay{background:var(--soft);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.recpay .item{background:var(--card);border-radius:10px;margin-bottom:4px}
+
 </style>
 </head>
 <body>
@@ -623,6 +627,13 @@ function localLoad(){
   }catch(e){}
   migrate();
 }
+const dayGap=(a,b)=>Math.abs((new Date(a+'T00:00:00')-new Date(b+'T00:00:00'))/864e5);
+const nNote=x=>String(x||'').toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g,' ').trim();
+function findDup(t){
+  return S.tx.find(x=>x.id!==t.id&&x.type===t.type&&Math.abs(x.amount-t.amount)<0.005&&(
+    t.type==='transfer'?(x.toAccountId===t.toAccountId&&dayGap(x.date,t.date)<=4)
+    :(x.accountId===t.accountId&&x.date===t.date&&nNote(x.note)===nNote(t.note))));
+}
 function saveTx(t){const i=S.tx.findIndex(x=>x.id===t.id);if(i>=0)S.tx[i]=t;else S.tx.push(t);localSave()}
 function removeTx(id){S.tx=S.tx.filter(t=>t.id!==id);localSave()}
 
@@ -698,9 +709,11 @@ function openPayBill(id){
   if(!froms.length){toast('Add a bank account to pay from.');return}
   const def=(accById(S.lastAcc)&&accById(S.lastAcc).type!=='card'?S.lastAcc:(froms.find(x=>x.type==='bank')||froms[0]).id);
   $('toast').hidden=true;
+  const recent=S.tx.filter(t=>t.type==='transfer'&&t.toAccountId===a.id&&t.date>=addDays(todayStr(),-40)).sort(sortTx).reverse();
+  const recHtml=recent.length?`<div class="recpay"><div class="hint" style="margin:0 0 6px">Already recorded for this card. Tap one if it is a duplicate, to delete it.</div>${recent.map(t=>`<button type="button" class="item" data-act="payedit" data-id="${esc(t.id)}"><span class="w"><b>${esc(dShort(t.date))} · from ${esc((accById(t.accountId)||{name:'account'}).name)}</b></span><span class="a out">${fmt(t.amount)}</span></button>`).join('')}</div>`:'';
   const chips=[];if(bill>0)chips.push([bill,c?'Generated bill':'Full amount']);if(c&&owed>bill+0.5)chips.push([owed,'Everything owed']);
-  $('sh-type').innerHTML=`<div class="grab"></div><h2>Pay ${esc(a.name)} bill</h2><p class="hint" style="margin-top:-4px">${c&&c.billed>0?'Generated bill '+fmt(c.billed)+(c.due?', '+esc(dueText(c)):'')+'. ':''}Total owed on this card: ${fmt(owed)}.</p>
-  <div class="examples" id="pb-chips">${chips.map(([v,l])=>`<button type="button" data-pbamt="${v}">${esc(l)} ${fmt(v)}</button>`).join('')}</div>
+  $('sh-type').innerHTML=`<div class="grab"></div><h2>Pay ${esc(a.name)} bill</h2><p class="hint" style="margin-top:-4px">${c&&c.billed>0?'Generated bill '+fmt(c.billed)+(c.due?', '+esc(dueText(c)):'')+'. ':(c?'The generated bill already shows as paid. ':'')}Total owed on this card: ${fmt(owed)}.</p>
+  ${recHtml}<div class="examples" id="pb-chips">${chips.map(([v,l])=>`<button type="button" data-pbamt="${v}">${esc(l)} ${fmt(v)}</button>`).join('')}</div>
   <label>Amount paid (₹)<input id="pb-amt" inputmode="decimal" value="${bill>0?Math.round(bill*100)/100:''}" placeholder="0"></label>
   <label>Paid from<select id="pb-from">${froms.map(x=>`<option value="${esc(x.id)}" ${x.id===def?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
   <label>Date<input id="pb-date" type="date" max="${todayStr()}" value="${todayStr()}"></label>
@@ -712,7 +725,14 @@ function savePayBill(id){
   if(!a||!(amt>0)){toast('Enter the amount you paid.');return}
   let date=$('pb-date').value||todayStr();if(date>todayStr())date=todayStr();
   const from=$('pb-from').value;
-  S.tx.push({kind:'tx',id:uid(),date,type:'transfer',amount:amt,note:a.name+' bill',category:null,accountId:from,toAccountId:a.id,createdAt:Date.now()});
+  const nt={kind:'tx',id:uid(),date,type:'transfer',amount:amt,note:a.name+' bill',category:null,accountId:from,toAccountId:a.id,createdAt:Date.now()};
+  const btn=document.querySelector('[data-act=paybill-save]');
+  const dup=findDup(nt),owedNow=balanceAt(a);
+  if(btn&&btn.dataset.sure!=='1'){
+    if(dup){btn.dataset.sure='1';btn.textContent='Same payment exists. Save anyway?';toast('A payment of '+fmt(dup.amount)+' on '+dShort(dup.date)+' is already recorded for this card.');return}
+    if(amt>Math.max(0,owedNow)+0.5){btn.dataset.sure='1';btn.textContent='More than owed. Save anyway?';toast('This card only owes '+fmt(Math.max(0,owedNow))+'. Paying '+fmt(amt)+' leaves extra credit on the card.');return}
+  }
+  S.tx.push(nt);
   S.lastAcc=from;localSave();closeType();pkey=null;render();
   const c=cardCycle(a),left=Math.max(0,balanceAt(a));
   toast(`Paid ${fmt(amt)} to ${a.name}.`+(c?(c.billed>0?` Bill left ${fmt(c.billed)}.`:' Bill is fully paid.'):` Still owed ${fmt(left)}.`));
@@ -845,15 +865,15 @@ function vLedger(){
   if(!ledgerAcc||!accById(ledgerAcc))ledgerAcc=(S.accounts.find(a=>a.type==='bank')||S.accounts[0]).id;
   const acc=accById(ledgerAcc),p=curPeriod(),card=acc.type==='card';
   const rows=S.tx.filter(t=>inP(t.date,p)&&(t.accountId===acc.id||t.toAccountId===acc.id)).sort(sortTx);
-  const open=balanceAt(acc,p.start);let run=open,inn=0,out=0;
+  const open=balanceAt(acc,p.start);let run=open,inn=0,out=0,outSp=0,outXf=0;
   const lines=rows.map(t=>{
-    const d=delta(acc,t);run+=d;if(card){if(d>0)out+=d;else inn-=d}else{if(d>0)inn+=d;else out-=d}
+    const d=delta(acc,t);run+=d;if(card){if(d>0)out+=d;else inn-=d}else{if(d>0)inn+=d;else{out-=d;if(t.type==='transfer')outXf-=d;else outSp-=d}}
     const money=card?-d:d,ds=describe(t,acc.id),cid=t.type==='income'?'income':t.type==='transfer'?'transfer':(t.category||'misc');
     return `<button class="item${t.salary?' story':''}" data-act="edit" data-id="${esc(t.id)}">${ciHtml(cid)}<span class="w"><b>${esc(ds.title)}</b><i>${esc(dShort(t.date))} · ${esc(ds.sub)}</i></span><span class="a ${money>0?'in':'out'}">${fmt(money,true)}<small>${card?'owe ':''}${fmt(run)}</small></span></button>`;
   });
   const chips=S.accounts.map(a=>`<button class="chip" aria-pressed="${a.id===acc.id}" data-act="pick" data-id="${esc(a.id)}">${esc(a.name)}</button>`).join('');
   return `<section><div class="sec-h"><h2>Ledger</h2></div><div class="chips">${chips}</div></section>${card?billsHtml(acc.id):''}
-  <section class="stats4"><div class="card stat"><small>${card?'Owed at start':'Started with'}</small><b>${fmt(open)}</b></div><div class="card stat"><small>${card?'Owed now':'Balance now'}</small><b>${fmt(run)}</b></div><div class="card stat"><small>${card?'Paid or refunded':'Came in'}</small><b class="in">${fmt(inn)}</b></div><div class="card stat"><small>${card?'Spent':'Went out'}</small><b class="out">${fmt(out)}</b></div></section>
+  <section class="stats4"><div class="card stat"><small>${card?'Owed at start':'Started with'}</small><b>${fmt(open)}</b></div><div class="card stat"><small>${card?'Owed now':'Balance now'}</small><b>${fmt(run)}</b></div><div class="card stat"><small>${card?'Paid or refunded':'Came in'}</small><b class="in">${fmt(inn)}</b></div><div class="card stat"><small>${card?'Spent':'Went out'}</small><b class="out">${fmt(out)}</b>${(!card&&outXf>0)?`<i class="sub">${fmt(outSp)} spent + ${fmt(outXf)} moved to cards or accounts</i>`:''}</div></section>
   <section class="card list">${lines.length?lines.join(''):emptyBox('No entries for this account in '+esc(p.label)+'.','book')}</section>`;
 }
 function bar(label,val,max,sub,h){return `<div class="bar"><div class="h"><span>${esc(label)}</span><span>${fmt(val)}</span></div><div class="tr"><div class="fl" style="width:${max>0?Math.max(2,Math.round(Math.abs(val)/max*100)):0}%;--h:${h||190}"></div></div>${sub?`<div class="s">${esc(sub)}</div>`:''}</div>`}
@@ -955,7 +975,7 @@ function syncSheet(){
   $('l-acc').textContent=ty==='transfer'?'Paid from':ty==='income'?'Into account':ty==='refund'?'Refunded to':'Paid with';
 }
 function openSheet(d,fresh,hint){
-  draft={...d};isNew=fresh;delArmed=false;suggested=d.category;
+  draft={...d};isNew=fresh;delArmed=false;dupOk=false;suggested=d.category;$('f-save').textContent='Save';
   $('toast').hidden=true;fillSelects();
   $('sheet-title').textContent=fresh?'Confirm entry':'Edit entry';
   $('f-amt').value=d.amount||'';$('f-note').value=d.note||'';
@@ -985,11 +1005,14 @@ function readSheet(){
   t.salary=ty==='income'&&$('f-salary').checked;
   if(!t.salary)delete t.salary;
   if(!t.createdAt)t.createdAt=Date.now();
-  if(!t.id)t.id=uid();
+  if(!t.id){t.id=uid();draft.id=t.id}
   return t;
 }
+let dupOk=false;
 function saveSheet(){
+  if(!draft)return;
   const t=readSheet();if(!t)return;
+  if(isNew&&!dupOk){const dp=findDup(t);if(dp){dupOk=true;$('f-save').textContent='Save anyway';$('f-hint').textContent='This looks the same as an entry already saved on '+dShort(dp.date)+' ('+fmt(dp.amount)+(dp.note?', '+dp.note:'')+'). If it is a real second one, tap Save anyway.';return}}
   if((t.type==='expense'||t.type==='refund')&&t.note&&(t.category!==suggested||!isNew))learnKeys(t.note).forEach(k=>S.learned[k]=t.category);
   if(isNew)S.lastAcc=t.accountId;
   const before=periods().length;
@@ -1216,8 +1239,9 @@ function importLines(){
   const defDate=p.open||todayStr()<p.end?todayStr():addDays(p.end,-1);
   const lines=txt.split(/\n+/).map(l=>parseImportLine(l,new Date().getFullYear(),defDate)).filter(Boolean);
   if(!lines.length){toast('I could not read any lines. Each needs an amount at the end.');return}
-  lines.forEach((l,i)=>S.tx.push({kind:'tx',id:uid()+i,date:l.date>todayStr()?todayStr():l.date,accountId:accId,type:l.type,amount:l.amount,note:l.note,toAccountId:null,category:catFor(l.note,S.learned)||'misc',createdAt:Date.now()+i}));
-  localSave();render();$('im-text')&&($('im-text').value='');toast(`Imported ${lines.length} ${lines.length===1?'entry':'entries'}.`);
+  let skipped=0;
+  lines.forEach((l,i)=>{const dt=l.date>todayStr()?todayStr():l.date;if(S.tx.some(x=>x.type===l.type&&x.accountId===accId&&x.date===dt&&Math.abs(x.amount-l.amount)<0.005&&nNote(x.note)===nNote(l.note))){skipped++;return}S.tx.push({kind:'tx',id:uid()+i,date:l.date>todayStr()?todayStr():l.date,accountId:accId,type:l.type,amount:l.amount,note:l.note,toAccountId:null,category:catFor(l.note,S.learned)||'misc',createdAt:Date.now()+i})});
+  localSave();render();$('im-text')&&($('im-text').value='');{const n=lines.length-skipped;toast(`Imported ${n} ${n===1?'entry':'entries'}.`+(skipped?` Skipped ${skipped} already there.`:''))}
 }
 
 /* ================= animated tour ================= */
@@ -1269,6 +1293,7 @@ document.addEventListener('click',e=>{
   else if(act==='tour')openTour();
   else if(act==='paybill')openPayBill(id);
   else if(act==='paybill-save')savePayBill(id);
+  else if(act==='payedit'){const t=S.tx.find(x=>x.id===id);if(t){closeType();openSheet(t,false)}}
   else if(act==='mstart')openMonthStart();
   else if(act==='mstart-save')saveMonthStart();
   else if(act==='diary-month')exportDiary(false);
