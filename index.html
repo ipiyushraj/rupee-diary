@@ -751,6 +751,22 @@ function applyMonthStart(S,o){
     bank.opening=Math.round(((+bank.opening||0)+(carry-cur))*100)/100;
   }
 }
+// Card bills paid this month that cover what was already owed when the month began.
+// (Bills for this month's own card spending are already inside "spent", so they are not counted twice.)
+function oldCardDebtPaid(S,p){
+  let sum=0;
+  for(const a of S.accounts){
+    if(a.type!=='card')continue;
+    let paid=0;for(const t of S.tx)if(t.type==='transfer'&&t.toAccountId===a.id&&inP(t.date,p))paid+=t.amount;
+    sum+=Math.min(paid,Math.max(0,balanceAt(S,a,p.start)));
+  }
+  return Math.round(sum*100)/100;
+}
+// "Left" for a month: what you started with plus money in, minus spending, minus old card bills you paid.
+function monthLeft(S,p){
+  const ms=monthStart(S,p),st=stats(S,p),paidOld=oldCardDebtPaid(S,p),avail=ms.carry+st.income;
+  return {ms,st,paidOld,avail,left:Math.round((avail-st.spent-paidOld)*100)/100};
+}
 function stats(S,p){
   const st={income:0,spent:0,byAcc:{},byCat:{},byDay:{},top:[],count:0};
   for(const t of S.tx){
@@ -883,7 +899,7 @@ function importText(S,text,accId,now,defDate){
 
 </script>
 <script>
-const VERSION=14;
+const VERSION=15;
 /* ================= icons ================= */
 const IC={
  groceries:'M5 9h14l-1.5 9a2 2 0 0 1-2 1.7h-7a2 2 0 0 1-2-1.7zM9 9l3-5 3 5',
@@ -1098,13 +1114,13 @@ function vHome(){
   const p=curPeriod(),st=stats(S,p),today=todayStr();
   const endDay=p.open||today<p.end?today:addDays(p.end,-1);
   const daysN=Math.max(1,Math.round((new Date(endDay)-new Date(p.start))/864e5)+1);
-  const ms=monthStart(S,p),avail=ms.carry+st.income,left=avail-st.spent,pct=avail>0?Math.min(100,Math.max(0,st.spent/avail*100)):0;
+  const ms=monthStart(S,p),avail=ms.carry+st.income,ml=monthLeft(S,p),paidOld=ml.paidOld,left=ml.left,pct=avail>0?Math.min(100,Math.max(0,(st.spent+paidOld)/avail*100)):0;
   let h='';
   if(S.tx.length&&(!S.lastBackup||Date.now()-S.lastBackup>14*864e5))
     h+=`<div class="note">${S.lastBackup?'It has been a while since your last backup.':'You have not backed up yet.'} Your diary lives only on this phone. <button class="btn small" style="margin-left:6px" data-act="export">Back up now</button></div>`;
   const salDate=ms.sal>0?dShort(p.start):'';
   const startChips=`<button type="button" class="startrow" data-act="mstart" aria-label="Edit money left and salary"><div><small>Carried over from last month</small><b>${fmt(ms.carry)}</b></div><div class="plus">+</div><div><small>${ms.sal>0?'Salary · '+esc(salDate):'Salary'}</small><b>${ms.sal>0?fmt(ms.sal):'not added yet'}</b></div><span class="editchip">Edit</span></button>${ms.sal>0?'':`<div class="startnote">Tap the box above to enter what was left and this month’s salary.</div>`}`;
-  h+=`<section class="hero"><div class="t"><span>Spent in ${esc(p.label)}</span><span>${esc(rangeText(p))}</span></div><div class="amt">${fmt(st.spent)}</div>${avail>0?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}<div class="row3"><div><small>Month started with</small><b>${fmt(ms.total)}</b></div><div><small>${left>=0?'Left':'Over by'}</small><b>${fmt(Math.abs(left))}</b></div><div><small>Per day</small><b>${fmtC(Math.round(st.spent/daysN))}</b></div></div>${startChips}${p.open&&S.accounts.some(a=>a.type==='card'&&balanceAt(S,a)>0.5)?`<div class="startnote">Actually in bank and cash now ${fmt(S.accounts.filter(a=>a.type!=='card').reduce((n,a)=>n+balanceAt(S,a),0))} · still owed on cards ${fmt(S.accounts.filter(a=>a.type==='card').reduce((n,a)=>n+Math.max(0,balanceAt(S,a)),0))}</div>`:''}${st.income-ms.sal>0?`<div class="startnote">${fmt(st.income-ms.sal)} other money came in this month.</div>`:''}</section>`;
+  h+=`<section class="hero"><div class="t"><span>Spent in ${esc(p.label)}</span><span>${esc(rangeText(p))}</span></div><div class="amt">${fmt(st.spent)}</div>${avail>0?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}<div class="row3"><div><small>Month started with</small><b>${fmt(ms.total)}</b></div><div><small>${left>=0?'Left':'Over by'}</small><b>${fmt(Math.abs(left))}</b></div><div><small>Per day</small><b>${fmtC(Math.round(st.spent/daysN))}</b></div></div>${startChips}${paidOld>0?`<div class="startnote">Old card bills paid this month: ${fmt(paidOld)}. Already taken out of “Left”.</div>`:''}${p.open&&S.accounts.some(a=>a.type==='card'&&balanceAt(S,a)>0.5)?`<div class="startnote">Actually in bank and cash now ${fmt(S.accounts.filter(a=>a.type!=='card').reduce((n,a)=>n+balanceAt(S,a),0))} · still owed on cards ${fmt(S.accounts.filter(a=>a.type==='card').reduce((n,a)=>n+Math.max(0,balanceAt(S,a)),0))}</div>`:''}${st.income-ms.sal>0?`<div class="startnote">${fmt(st.income-ms.sal)} other money came in this month.</div>`:''}</section>`;
   // accounts
   const cards=S.accounts.map((a,i)=>{
     const bal=balanceAt(S,a),card=a.type==='card';let inn=0,out=0;
@@ -1298,7 +1314,7 @@ function saveSheet(){
    if(card&&bankOf(S)){const p=asPayment(S,t,card);draft.type='transfer';fillSelects();$('f-acc').value=p.accountId;fillTo();$('f-to').value=card.id;syncSheet();$('f-hint').textContent='This is a card bill payment, so it is not counted as spending. Check “To account” and tap Save. If you bought something, tap Spent.';return}}
   if(isNew&&!dupOk){const dp=findDup(S,t);if(dp){dupOk=true;$('f-save').textContent='Save anyway';$('f-hint').textContent='This looks the same as an entry already saved on '+dShort(dp.date)+' ('+fmt(dp.amount)+(dp.note?', '+dp.note:'')+'). If it is a real second one, tap Save anyway.';return}}
   if((t.type==='expense'||t.type==='refund')&&t.note&&(t.category!==suggested||!isNew))learnKeys(t.note).forEach(k=>S.learned[k]=t.category);
-  if(isNew)S.lastAcc=t.accountId;
+  S.lastAcc0=S.lastAcc;if(isNew)S.lastAcc=t.accountId;
   const before=periods().length;
   saveTx(t);closeSheet();
   const acc=accById(t.accountId);
@@ -1308,7 +1324,7 @@ function saveSheet(){
     const bal=balanceAt(S,acc),c=t.type==='transfer'?'transfer':t.type==='income'?(t.salary?'salary':'money in'):(CAT[t.category]||CAT.misc).label;
     let msg=`Saved ${fmt(t.amount)} · ${c} · ${acc.name}. ${acc.type==='card'?'Owed now':'Balance now'} ${fmt(bal)}`;
     if(t.salary&&periods().length>before){const q=periods().find(x=>x.start===t.date);if(q){pkey=q.start;render();msg=`Salary saved. A new month starts today: ${q.label}.`}}
-    toast(msg,()=>{removeTx(t.id);render();toast('Entry removed.')});
+    const was=S.lastAcc0;toast(msg,()=>{removeTx(t.id);S.lastAcc=was;localSave();render();toast('Entry removed.')});
   }
 }
 function deleteFromSheet(){
