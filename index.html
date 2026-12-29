@@ -899,7 +899,7 @@ function importText(S,text,accId,now,defDate){
 
 </script>
 <script>
-const VERSION=15;
+const VERSION=16;
 /* ================= icons ================= */
 const IC={
  groceries:'M5 9h14l-1.5 9a2 2 0 0 1-2 1.7h-7a2 2 0 0 1-2-1.7zM9 9l3-5 3 5',
@@ -1120,7 +1120,7 @@ function vHome(){
     h+=`<div class="note">${S.lastBackup?'It has been a while since your last backup.':'You have not backed up yet.'} Your diary lives only on this phone. <button class="btn small" style="margin-left:6px" data-act="export">Back up now</button></div>`;
   const salDate=ms.sal>0?dShort(p.start):'';
   const startChips=`<button type="button" class="startrow" data-act="mstart" aria-label="Edit money left and salary"><div><small>Carried over from last month</small><b>${fmt(ms.carry)}</b></div><div class="plus">+</div><div><small>${ms.sal>0?'Salary · '+esc(salDate):'Salary'}</small><b>${ms.sal>0?fmt(ms.sal):'not added yet'}</b></div><span class="editchip">Edit</span></button>${ms.sal>0?'':`<div class="startnote">Tap the box above to enter what was left and this month’s salary.</div>`}`;
-  h+=`<section class="hero"><div class="t"><span>Spent in ${esc(p.label)}</span><span>${esc(rangeText(p))}</span></div><div class="amt">${fmt(st.spent)}</div>${avail>0?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}<div class="row3"><div><small>Month started with</small><b>${fmt(ms.total)}</b></div><div><small>${left>=0?'Left':'Over by'}</small><b>${fmt(Math.abs(left))}</b></div><div><small>Per day</small><b>${fmtC(Math.round(st.spent/daysN))}</b></div></div>${startChips}${paidOld>0?`<div class="startnote">Old card bills paid this month: ${fmt(paidOld)}. Already taken out of “Left”.</div>`:''}${p.open&&S.accounts.some(a=>a.type==='card'&&balanceAt(S,a)>0.5)?`<div class="startnote">Actually in bank and cash now ${fmt(S.accounts.filter(a=>a.type!=='card').reduce((n,a)=>n+balanceAt(S,a),0))} · still owed on cards ${fmt(S.accounts.filter(a=>a.type==='card').reduce((n,a)=>n+Math.max(0,balanceAt(S,a)),0))}</div>`:''}${st.income-ms.sal>0?`<div class="startnote">${fmt(st.income-ms.sal)} other money came in this month.</div>`:''}</section>`;
+  h+=`<section class="hero"><div class="t"><span>Spent in ${esc(p.label)}</span><span>${esc(rangeText(p))}</span></div><div class="amt">${fmt(st.spent)}</div>${avail>0?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}<div class="row3"><div><small>Month started with</small><b>${fmt(ms.total)}</b></div><div><small>${left>=0?'Left':'Over by'}</small><b>${fmt(Math.abs(left))}</b></div><div><small>Per day${paidOld>0?' (with old bills)':''}</small><b>${fmtC(Math.round((st.spent+paidOld)/daysN))}</b></div></div>${startChips}${paidOld>0?`<div class="startnote">Old card bills paid this month: ${fmt(paidOld)}. Already taken out of “Left”.</div>`:''}${p.open&&S.accounts.some(a=>a.type==='card'&&balanceAt(S,a)>0.5)?`<div class="startnote">Actually in bank and cash now ${fmt(S.accounts.filter(a=>a.type!=='card').reduce((n,a)=>n+balanceAt(S,a),0))} · still owed on cards ${fmt(S.accounts.filter(a=>a.type==='card').reduce((n,a)=>n+Math.max(0,balanceAt(S,a)),0))}</div>`:''}${st.income-ms.sal>0?`<div class="startnote">${fmt(st.income-ms.sal)} other money came in this month.</div>`:''}</section>`;
   // accounts
   const cards=S.accounts.map((a,i)=>{
     const bal=balanceAt(S,a),card=a.type==='card';let inn=0,out=0;
