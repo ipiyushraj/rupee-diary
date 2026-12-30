@@ -72,7 +72,7 @@ main{overflow-y:auto;padding:4px 16px 28px}
 .hero .amt{font:500 36px/1.15 var(--font-num);margin:6px 0 10px;letter-spacing:-.01em}
 .hero .bar{height:7px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
 .hero .bar i{display:block;height:100%;border-radius:99px;background:#fff}
-.hero .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.hero .row3{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:14px}
 .hero .row3 small{display:block;font-size:11px;opacity:.75;margin-bottom:1px}
 .hero .row3 b{font:500 14px var(--font-num)}
 
@@ -839,22 +839,25 @@ function oldCardDebtPaid(S,p){
 // "Left" for a month: what you started with plus money in, minus spending, minus old card bills you paid.
 function monthLeft(S,p){
   const ms=monthStart(S,p),st=stats(S,p),paidOld=oldCardDebtPaid(S,p),avail=ms.carry+st.income;
-  return {ms,st,paidOld,avail,left:Math.round((avail-st.spent-paidOld)*100)/100};
+  // "out" is every rupee that went out (like the Ledger's Went out); refunds are shown as money that came back
+  const out=Math.round((st.gross+paidOld)*100)/100,back=st.refunds;
+  return {ms,st,paidOld,avail,out,back,left:Math.round((avail+back-out)*100)/100};
 }
 function stats(S,p){
-  const st={income:0,spent:0,byAcc:{},byCat:{},byDay:{},top:[],count:0};
+  const st={income:0,spent:0,gross:0,refunds:0,byAcc:{},byCat:{},byDay:{},top:[],count:0};
   for(const t of S.tx){
     if(!inP(t.date,p))continue;st.count++;
     if(t.type==='income')st.income+=t.amount;
     else if(t.type==='expense'||t.type==='refund'){
       const s=t.type==='expense'?t.amount:-t.amount;
+      if(t.type==='expense')st.gross+=t.amount;else st.refunds+=t.amount;
       st.spent+=s;st.byAcc[t.accountId]=(st.byAcc[t.accountId]||0)+s;
       const c=t.category||'misc';st.byCat[c]=(st.byCat[c]||0)+s;
       st.byDay[t.date]=(st.byDay[t.date]||0)+s;
       if(t.type==='expense')st.top.push(t);
     }
   }
-  st.spent=Math.round(st.spent*100)/100;st.income=Math.round(st.income*100)/100;
+  st.gross=Math.round(st.gross*100)/100;st.refunds=Math.round(st.refunds*100)/100;st.spent=Math.round(st.spent*100)/100;st.income=Math.round(st.income*100)/100;
   st.top.sort((a,b)=>b.amount-a.amount);
   return st;
 }
@@ -973,7 +976,7 @@ function importText(S,text,accId,now,defDate){
 
 </script>
 <script>
-const VERSION=17;
+const VERSION=18;
 /* ================= icons ================= */
 const IC={
  groceries:'M5 9h14l-1.5 9a2 2 0 0 1-2 1.7h-7a2 2 0 0 1-2-1.7zM9 9l3-5 3 5',
@@ -1187,14 +1190,13 @@ function vHome(){
   if(!loaded)return emptyBox('Loading…');
   const p=curPeriod(),st=stats(S,p),today=todayStr();
   const endDay=p.open||today<p.end?today:addDays(p.end,-1);
-  const daysN=Math.max(1,Math.round((new Date(endDay)-new Date(p.start))/864e5)+1);
-  const ms=monthStart(S,p),avail=ms.carry+st.income,ml=monthLeft(S,p),paidOld=ml.paidOld,left=ml.left,pct=avail>0?Math.min(100,Math.max(0,(st.spent+paidOld)/avail*100)):0;
+  const ms=monthStart(S,p),avail=ms.carry+st.income,ml=monthLeft(S,p),paidOld=ml.paidOld,left=ml.left,pct=avail>0?Math.min(100,Math.max(0,(ml.out-ml.back)/avail*100)):0;
   let h='';
   if(S.tx.length&&(!S.lastBackup||Date.now()-S.lastBackup>14*864e5))
     h+=`<div class="note">${S.lastBackup?'It has been a while since your last backup.':'You have not backed up yet.'} Your diary lives only on this phone. <button class="btn small" style="margin-left:6px" data-act="export">Back up now</button></div>`;
   const salDate=ms.sal>0?dShort(p.start):'';
   const startChips=`<button type="button" class="startrow" data-act="mstart" aria-label="Edit money left and salary"><div><small>Carried over from last month</small><b>${fmt(ms.carry)}</b></div><div class="plus">+</div><div><small>${ms.sal>0?'Salary · '+esc(salDate):'Salary'}</small><b>${ms.sal>0?fmt(ms.sal):'not added yet'}</b></div><span class="editchip">Edit</span></button>${ms.sal>0?'':`<div class="startnote">Tap the box above to enter what was left and this month’s salary.</div>`}`;
-  h+=`<section class="hero"><div class="t"><span>Spent in ${esc(p.label)}</span><span>${esc(rangeText(p))}</span></div><div class="amt">${fmt(st.spent)}</div>${avail>0?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}<div class="row3"><div><small>Month started with</small><b>${fmt(ms.total)}</b></div><div><small>${left>=0?'Left':'Over by'}</small><b>${fmt(Math.abs(left))}</b></div><div><small>Per day${paidOld>0?' (with old bills)':''}</small><b>${fmtC(Math.round((st.spent+paidOld)/daysN))}</b></div></div>${startChips}${paidOld>0?`<div class="startnote">Old card bills paid this month: ${fmt(paidOld)}. Already taken out of “Left”.</div>`:''}${p.open&&S.accounts.some(a=>a.type==='card'&&balanceAt(S,a)>0.5)?`<div class="startnote">Actually in bank and cash now ${fmt(S.accounts.filter(a=>a.type!=='card').reduce((n,a)=>n+balanceAt(S,a),0))} · still owed on cards ${fmt(S.accounts.filter(a=>a.type==='card').reduce((n,a)=>n+Math.max(0,balanceAt(S,a)),0))}</div>`:''}${st.income-ms.sal>0?`<div class="startnote">${fmt(st.income-ms.sal)} other money came in this month.</div>`:''}</section>`;
+  h+=`<section class="hero"><div class="t"><span>Spent in ${esc(p.label)}</span><span>${esc(rangeText(p))}</span></div><div class="amt">${fmt(ml.out)}</div>${avail>0?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}<div class="row3"><div><small>Month started with</small><b>${fmt(ms.total)}</b></div><div><small>${left>=0?'Left':'Over by'}</small><b>${fmt(Math.abs(left))}</b></div></div>${startChips}${(paidOld>0||st.refunds>0)?`<div class="startnote" id="out-break">That is ${fmt(st.gross)} of spending${paidOld>0?` + ${fmt(paidOld)} for old card bills`:''}.${st.refunds>0?` ${fmt(st.refunds)} came back as refunds, so Left is ${fmt(st.refunds)} higher.`:''}</div>`:''}${p.open&&S.accounts.some(a=>a.type==='card'&&balanceAt(S,a)>0.5)?`<div class="startnote">Actually in bank and cash now ${fmt(S.accounts.filter(a=>a.type!=='card').reduce((n,a)=>n+balanceAt(S,a),0))} · still owed on cards ${fmt(S.accounts.filter(a=>a.type==='card').reduce((n,a)=>n+Math.max(0,balanceAt(S,a)),0))}</div>`:''}${st.income-ms.sal>0?`<div class="startnote">${fmt(st.income-ms.sal)} other money came in this month.</div>`:''}</section>`;
   // accounts
   const cards=S.accounts.map((a,i)=>{
     const bal=balanceAt(S,a),card=a.type==='card';let inn=0,out=0;
@@ -1250,7 +1252,7 @@ function vLedger(){
 }
 function bar(label,val,max,sub,h){return `<div class="bar"><div class="h"><span>${esc(label)}</span><span>${fmt(val)}</span></div><div class="tr"><div class="fl" style="width:${max>0?Math.max(2,Math.round(Math.abs(val)/max*100)):0}%;--h:${h||190}"></div></div>${sub?`<div class="s">${esc(sub)}</div>`:''}</div>`}
 function vReport(){
-  const p=curPeriod(),st=stats(S,p),ce=catEntries(st);
+  const p=curPeriod(),st=stats(S,p),ce=catEntries(st),oldPaid=oldCardDebtPaid(S,p);
   const cards=S.accounts.filter(a=>a.type==='card'),others=S.accounts.filter(a=>a.type!=='card');
   const cardTotal=cards.reduce((s,a)=>s+(st.byAcc[a.id]||0),0),otherTotal=others.reduce((s,a)=>s+(st.byAcc[a.id]||0),0);
   const cnt=id=>S.tx.filter(t=>inP(t.date,p)&&t.accountId===id&&t.type==='expense').length;
@@ -1270,7 +1272,7 @@ function vReport(){
   }).join('');
   const top=st.top.slice(0,5).map(t=>itemRow(t,null,true)).join('');
   const maxCat=Math.max(1,...ce.top.map(c=>c.v));
-  return `<section><div class="sec-h"><h2>${esc(p.label)} report</h2><span class="hint">${esc(rangeText(p))}</span></div><div class="stats4"><div class="card stat"><small>Money in</small><b class="in">${fmt(st.income)}</b></div><div class="card stat"><small>Spent (net)</small><b class="out">${fmt(st.spent)}</b></div></div></section>
+  return `<section><div class="sec-h"><h2>${esc(p.label)} report</h2><span class="hint">${esc(rangeText(p))}</span></div><div class="stats4"><div class="card stat"><small>Money in</small><b class="in">${fmt(st.income)}</b></div><div class="card stat"><small>Bought (net of refunds)</small><b class="out">${fmt(st.spent)}</b></div>${oldPaid>0?`<div class="card stat"><small>Old card bills paid</small><b class="out">${fmt(oldPaid)}</b></div>`:''}</div></section>
   ${ce.total>0?`<section><div class="sec-h"><h2>By category</h2></div><div class="card"><div class="donutwrap">${donut(ce.top,ce.total,'spent')}${legendHtml(ce.top,ce.total)}</div><div class="bars" style="border-top:1px solid var(--rule)">${ce.top.map(c=>bar(c.label,c.v,maxCat,'',c.h)).join('')}</div></div></section>`:''}
   ${st.spent>0?`<section><div class="sec-h"><h2>Day by day</h2></div>${dayBars(st,p)}</section>`:''}
   ${bankStory?`<section><div class="sec-h"><h2>Bank account</h2></div><div class="stats4">${bankStory}</div></section>`:''}
