@@ -337,6 +337,12 @@ button.startrow{width:100%;border:0;color:inherit;text-align:left;position:relat
 .bpay .hint{text-align:left}
 .linkb{border:0;background:transparent;color:var(--accent);font-size:12px;font-weight:600;text-decoration:underline;padding:4px}
 
+.mrow{border:1px solid var(--rule);border-radius:14px;padding:12px;margin:10px 0;display:flex;flex-direction:column;gap:10px}
+.mtop{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2,var(--ink))}
+.mtop b{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px}
+.mtop .linkb{margin-left:auto}
+#t-in{width:100%;resize:none;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:12px;padding:11px 12px;font-size:16px;min-height:56px}
+
 </style>
 </head>
 <body>
@@ -383,6 +389,7 @@ button.startrow{width:100%;border:0;color:inherit;text-align:left;position:relat
     <label id="w-salary" class="check"><input type="checkbox" id="f-salary"> This is my monthly salary (starts a new month)</label>
     <label>Date<input id="f-date" type="date"></label>
     <p class="hint" id="f-hint"></p>
+    <p class="hint" id="f-heard" hidden></p>
     <div class="btns">
       <button type="button" class="btn danger" id="f-del" hidden>Delete</button>
       <span class="grow"></span>
@@ -398,15 +405,15 @@ button.startrow{width:100%;border:0;color:inherit;text-align:left;position:relat
 <script>
 // <pure>
 const CATS=[
- {id:'groceries',label:'Groceries & veg',h:140,kw:['milk','doodh','दूध','paneer','panir','पनीर','rice','chawal','atta','aata','flour','dal','besan','oil','sabzi','sabji','sabzi','vegetable','vegetables','veggies','fruit','fruits','banana','aam','potato','aloo','onion','pyaz','tomato','tamatar','tinda','tarai','tori','gobhi','gobi','cobi','cabbage','palak','capsicum','chilli','garlic','lehsun','mooli','matar','peas','carrot','masala','sugar','chini','curd','dahi','egg','eggs','bread','instamart','blinkit','bigbasket','dmart','d-mart','grocery','groceries','kirana','ration','onions','dhaniya','nimbu','lemon','jaggery','gud','ghee','soya']},
- {id:'eatout',label:'Eating out & snacks',h:25,kw:['momo','momos','golgappa','gol gappe','golgappe','gol gappa','pani puri','chaat','chat','pizza','burger','kfc','mcd','dominos','biryani','chowmein','noodles','dosa','samosa','paratha','restaurant','cafe','coffee','chai','tea','lunch','dinner','breakfast','snacks','snack','zomato','swiggy','ice cream','sweets','sweet','laddu','halwai','patties','roll','rolls','hot dog','maggi','juice','thali','sandwich','bakery','pastry','cake','popcorn','coke','pakora','chips','biscuit','biscuits','kulfi','jalebi','naan','khichdi','halwa','royal cafe','train snacks','chopa chups','burgrill','doner']},
+ {id:'groceries',label:'Groceries & veg',h:140,kw:['bhindi','lauki','baingan','karela','adrak','methi','mirch','namak','haldi','jeera','rajma','chana','poha','suji','maida','seb','santra','angoor','anar','nariyal','kela','milk','doodh','दूध','paneer','panir','पनीर','rice','chawal','atta','aata','flour','dal','besan','oil','sabzi','sabji','sabzi','vegetable','vegetables','veggies','fruit','fruits','banana','aam','potato','aloo','onion','pyaz','tomato','tamatar','tinda','tarai','tori','gobhi','gobi','cobi','cabbage','palak','capsicum','chilli','garlic','lehsun','mooli','matar','peas','carrot','masala','sugar','chini','curd','dahi','egg','eggs','bread','instamart','blinkit','bigbasket','dmart','d-mart','grocery','groceries','kirana','ration','onions','dhaniya','nimbu','lemon','jaggery','gud','ghee','soya']},
+ {id:'eatout',label:'Eating out & snacks',h:25,kw:['chole','bhature','lassi','shake','pasta','kachori','namkeen','paan','tikki','vada','idli','upma','kheer','rasgulla','momo','momos','golgappa','gol gappe','golgappe','gol gappa','pani puri','chaat','chat','pizza','burger','kfc','mcd','dominos','biryani','chowmein','noodles','dosa','samosa','paratha','restaurant','cafe','coffee','chai','tea','lunch','dinner','breakfast','snacks','snack','zomato','swiggy','ice cream','sweets','sweet','laddu','halwai','patties','roll','rolls','hot dog','maggi','juice','thali','sandwich','bakery','pastry','cake','popcorn','coke','pakora','chips','biscuit','biscuits','kulfi','jalebi','naan','khichdi','halwa','royal cafe','train snacks','chopa chups','burgrill','doner']},
  {id:'baby',label:'Baby',h:330,kw:['aptamil','diaper','diapers','chicco','wipes','baby','formula','cerelac','pampers','toy','toys','kids','stroller','bottle','pacifier','lactogen','nestle','nan pro','savlon']},
- {id:'health',label:'Health & medicine',h:2,kw:['medicine','medicines','med','apollo','pharmacy','chemist','doctor','consultation','x-ray','xray','blood test','lab','physio','hospital','dental','dentist','tablet','dawai','दवा','दवाई','injection','scan','mri','vitamin','checkup','test','protein']},
- {id:'transport',label:'Transport & travel',h:200,kw:['cab','uber','ola','rapido','auto','rickshaw','metro','petrol','diesel','cng','fuel','irctc','train','flight','ticket','tickets','bus','toll','parking','fastag','redbus','hotel','e-rickshaw','car wash','ekart']},
- {id:'bills',label:'Bills & utilities',h:265,kw:['jio','airtel','vi','recharge','electricity','bijli','बिजली','wifi','internet','broadband','gas','water bill','tv rent','dth','bill','maintenance','imps','netflix','subscription','google play','prime','phone bill','mobile bill','e-bill']},
+ {id:'health',label:'Health & medicine',h:2,kw:['treatment','medicine','medicines','med','apollo','pharmacy','chemist','doctor','consultation','x-ray','xray','blood test','lab','physio','hospital','dental','dentist','tablet','dawai','दवा','दवाई','injection','scan','mri','vitamin','checkup','test','protein']},
+ {id:'transport',label:'Transport & travel',h:200,kw:['taxi','cab','uber','ola','rapido','auto','rickshaw','metro','petrol','diesel','cng','fuel','irctc','train','flight','ticket','tickets','bus','toll','parking','fastag','redbus','hotel','e-rickshaw','car wash','ekart']},
+ {id:'bills',label:'Bills & utilities',h:265,kw:['cylinder','water','jio','airtel','vi','recharge','electricity','bijli','बिजली','wifi','internet','broadband','gas','water bill','tv rent','dth','bill','maintenance','imps','netflix','subscription','google play','prime','phone bill','mobile bill','e-bill']},
  {id:'rentemi',label:'Rent & EMI',h:350,kw:['rent','home loan','emi','loan','kiraya','किराया','advance']},
  {id:'shopping',label:'Shopping & clothes',h:300,kw:['myntra','shirt','t-shirt','tshirt','jeans','dress','kurta','shoes','clothes','shopping','jewellery','jeweller','jewelry','ajio','nykaa','belt','bag','watch','mobile cover','cover','kurti','saree','sandal','chappal']},
- {id:'home',label:'Home & household',h:50,kw:['table','chair','bedsheet','bed sheet','furniture','curtain','mattress','plates','plate','tray','dish','paint','freshener','cleaning','broom','membrane','tap','filter','pvc','tape','bulb','repair','mixer','utensil','bucket','steel','lamination','frame','print','xerox','stationery','soap','tissue','furlenco','flower pot','pot','gadget','detergent','mop','plant','bed-sheet','redsheet']},
+ {id:'home',label:'Home & household',h:50,kw:['plumber','electrician','carpenter','mistri','table','chair','bedsheet','bed sheet','furniture','curtain','mattress','plates','plate','tray','dish','paint','freshener','cleaning','broom','membrane','tap','filter','pvc','tape','bulb','repair','mixer','utensil','bucket','steel','lamination','frame','print','xerox','stationery','soap','tissue','furlenco','flower pot','pot','gadget','detergent','mop','plant','bed-sheet','redsheet']},
  {id:'festival',label:'Pooja & festivals',h:15,kw:['pooja','puja','पूजा','diwali','chhath','flowers','flower','kankon','diya','lights','rakhi','holi','prasad','mandir','chhath pooja','pooja saman','pooja essential','langar']},
  {id:'family',label:'Family',h:175,kw:['papa','papa ji','papaji','ma','mummy','mom','dad','bhaiya','bhai','didi','sasural','sister','brother','bhabhi','jiju','parents','जी']},
  {id:'insurance',label:'Insurance',h:240,kw:['insurance','lic','premium','policy','bima']},
@@ -417,7 +424,7 @@ const CATS=[
  {id:'misc',label:'Other',h:215,kw:[]}
 ];
 const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
-const STOP=new Set(('we i my me myself spent spend on for at in to the a an of and ka ki ke ko mein me mai par pe se ne hue hua hui gaye gaya gayi gaye kharch kharcha kharche rupees rupee rupaye rupay rupiya rupiye rs inr from using with via through card account paid pay bought liye aaj today kal yesterday parso ho hai tha thi kiye kiya kar diye dia diya humne maine hamne hum yaha jar laga lage lagey lagay is was then also bhi ek total only just please add entry '+
+const STOP=new Set(('liya li lia kharida kharidi khareeda dalwaya dalwa khaya piya bharwaya dilaya ye yeh wo uske baad aur phir fir tatha we i my me myself spent spend on for at in to the a an of and ka ki ke ko mein me mai par pe se ne hue hua hui gaye gaya gayi gaye kharch kharcha kharche rupees rupee rupaye rupay rupiya rupiye rs inr from using with via through card account paid pay bought liye aaj today kal yesterday parso ho hai tha thi kiye kiya kar diye dia diya humne maine hamne hum yaha jar laga lage lagey lagay is was then also bhi ek total only just please add entry '+
  'गए गये गया गयी खर्च खर्चा रुपये रुपए रुपया का की के को में पर से ने हुए हम मैंने हमने आज कल परसों लिए').split(/\s+/));
 const DEVA={ 'मोमोज':'momos','मोमो':'momos','गोलगप्पे':'golgappe','गोलगप्पा':'golgappa','दूध':'milk','पनीर':'paneer','दवा':'medicine','दवाई':'medicine','पेट्रोल':'petrol','ऑटो':'auto','कैब':'cab','किराया':'rent','सैलरी':'salary','तनख्वाह':'salary','वेतन':'salary','बिजली':'bijli','सब्ज़ी':'sabzi','सब्जी':'sabzi','चाय':'chai','समोसा':'samosa','पिज़्ज़ा':'pizza','पिज्जा':'pizza','बर्गर':'burger','अमेज़न':'amazon','अमेजन':'amazon','फ्लिपकार्ट':'flipkart','एक्सिस':'axis','यस':'yes','आईसीआईसीआई':'icici','वनकार्ड':'onecard','कीवी':'kiwi','कैश':'cash','बैंक':'bank','रिफंड':'refund','वापस':'refund','मिले':'mile','मिला':'mila','आए':'aaye','आया':'aaya','आई':'aayi','बिल':'bill','भरा':'bhara','पेमेंट':'payment','कल':'kal','आज':'aaj','परसों':'parso','एक':'ek','दो':'do','तीन':'teen','चार':'char','पांच':'paanch','पाँच':'paanch','छह':'chhe','सात':'saat','आठ':'aath','नौ':'nau','दस':'das','बीस':'bees','पचास':'pachas','हज़ार':'hazaar','हजार':'hazaar','सौ':'sau','लाख':'lakh','रुपये':'rupees','रुपए':'rupees','रुपया':'rupees','खर्च':'kharch','सब्ज़ियां':'sabzi','फल':'fruits','राशन':'ration','सामान':'saman' };
 Object.assign(DEVA,{'चाउमीन':'chowmein','चौमीन':'chowmein','डोसा':'dosa','बिरयानी':'biryani','परांठा':'paratha','पराठा':'paratha','कचौड़ी':'kachori','जलेबी':'jalebi','मिठाई':'sweets','लड्डू':'laddu','आइसक्रीम':'ice cream','कॉफी':'coffee','दही':'dahi','चावल':'rice','आटा':'atta','दाल':'dal','तेल':'oil','चीनी':'sugar','केला':'banana','आम':'aam','आलू':'aloo','प्याज':'pyaz','टमाटर':'tamatar','गोभी':'gobhi','पालक':'palak','मटर':'matar','अंडे':'eggs','ब्रेड':'bread','बिस्कुट':'biscuit','डॉक्टर':'doctor','अस्पताल':'hospital','फिजियो':'physio','डीज़ल':'diesel','डीजल':'diesel','सीएनजी':'cng','मेट्रो':'metro','रैपिडो':'rapido','उबर':'uber','ओला':'ola','टिकट':'ticket','ट्रेन':'train','फ्लाइट':'flight','रिचार्ज':'recharge','ईएमआई':'emi','बीमा':'insurance','मेंटेनेंस':'maintenance','पूजा':'pooja','फूल':'flowers','दिवाली':'diwali','कपड़े':'clothes','जूते':'shoes','शर्ट':'shirt','मोबाइल':'mobile','सैलून':'salon','फिल्म':'movie','सिनेमा':'cinema','डायपर':'diaper','किराना':'kirana','स्विगी':'swiggy','ज़ोमैटो':'zomato','जोमैटो':'zomato','ब्लिंकिट':'blinkit','इंस्टामार्ट':'instamart','चिप्स':'chips','नमकीन':'namkeen','पान':'paan','फ्रूट':'fruits','सब्ज़ियाँ':'sabzi','दवाइयां':'medicine','खाना':'khana','नाश्ता':'breakfast','लंच':'lunch','डिनर':'dinner','पिताजी':'papa ji','पापा':'papa','मम्मी':'mummy','भैया':'bhaiya','दीदी':'didi','किराए':'rent','खर्चा':'kharcha','गए':'gaye','गये':'gaye','गया':'gaya','गयी':'gayi','रुपये':'rupees','रुपए':'rupees'});
@@ -429,6 +436,32 @@ const UNITS=new Set(['kg','g','gm','gram','grams','ltr','litre','liter','l','pcs
 
 Object.assign(DEVA,{'डेढ़':'dedh','डेढ':'dedh','ढाई':'dhai','साढ़े':'saadhe','साढे':'saadhe','सवा':'sawa','पौने':'paune','निकाले':'nikale','निकाला':'nikala','निकाली':'nikali','तारीख':'tarikh','तारीख़':'tarikh','एटीएम':'atm','जनवरी':'january','फरवरी':'february','मार्च':'march','अप्रैल':'april','मई':'may','जून':'june','जुलाई':'july','अगस्त':'august','सितंबर':'september','अक्टूबर':'october','नवंबर':'november','दिसंबर':'december'});
 Object.assign(DEVA,{'एचडीएफसी':'hdfc','एसबीआई':'sbi','कोटक':'kotak','कार्ड':'card','क्रेडिट':'credit','ऐक्सिस':'axis','अमेज़ॉन':'amazon','इंडसइंड':'indusind','फेडरल':'federal','आरबीएल':'rbl','अमेक्स':'amex','टाटा':'tata','पेटीएम':'paytm','वनकार्ड':'onecard','दिए':'diye','दिये':'diye','दिया':'diya','भेजे':'bheje','भेजा':'bheja','ने':'ne','पहले':'pehle','दिन':'din','जमा':'jama'});
+Object.assign(DEVA,{'और':'aur','फिर':'phir','तथा':'tatha','भी':'bhi','ये':'ye','यह':'yeh','वो':'wo','उसके':'uske','बाद':'baad',
+ 'लिया':'liya','ली':'li','लिये':'liye','खरीदा':'kharida','खरीदी':'kharidi','डलवाया':'dalwaya','डलवाए':'dalwaya','खाया':'khaya','पिया':'piya','भरवाया':'bharwaya','दिलाया':'dilaya',
+ 'सब्ज़ी':'sabzi','भिंडी':'bhindi','लौकी':'lauki','बैंगन':'baingan','करेला':'karela','अदरक':'adrak','मेथी':'methi','मिर्च':'mirch','नमक':'namak','हल्दी':'haldi','जीरा':'jeera','राजमा':'rajma','चना':'chana','पोहा':'poha','सूजी':'suji','मैदा':'maida','सेब':'seb','संतरा':'santra','अंगूर':'angoor','अनार':'anar','नारियल':'nariyal','धनिया':'dhaniya','नींबू':'nimbu','लहसुन':'lehsun','गुड़':'gud','घी':'ghee','सोयाबीन':'soya',
+ 'छोले':'chole','भटूरे':'bhature','लस्सी':'lassi','शेक':'shake','पास्ता':'pasta','कचौरी':'kachori','नमकीन':'namkeen','पानी पूरी':'pani puri','पानीपूरी':'pani puri','टिक्की':'tikki','वड़ा':'vada','इडली':'idli','उपमा':'upma','खीर':'kheer','रसगुल्ला':'rasgulla',
+ 'टैक्सी':'taxi','बस':'bus','टोल':'toll','पार्किंग':'parking','फास्टैग':'fastag','रिक्शा':'rickshaw','पेट्रोल पंप':'petrol',
+ 'वाईफाई':'wifi','इंटरनेट':'internet','गैस':'gas','सिलेंडर':'cylinder','पानी':'water','डीटीएच':'dth','नेटफ्लिक्स':'netflix',
+ 'टेस्ट':'test','चेकअप':'checkup','डेंटिस्ट':'dentist','फार्मेसी':'pharmacy','अपोलो':'apollo','इलाज':'treatment',
+ 'साबुन':'soap','झाड़ू':'broom','बाल्टी':'bucket','बल्ब':'bulb','मरम्मत':'repair','प्लंबर':'plumber','इलेक्ट्रीशियन':'electrician','कारपेंटर':'carpenter','मिस्त्री':'mistri','सफाई':'cleaning','पर्दा':'curtain','गद्दा':'mattress','बर्तन':'utensil',
+ 'साड़ी':'saree','कुर्ता':'kurta','जींस':'jeans','चप्पल':'chappal','घड़ी':'watch','बैग':'bag','गहने':'jewellery','गहना':'jewellery',
+ 'गेम':'game','पार्टी':'party','घूमने':'outing','मंदिर':'mandir','प्रसाद':'prasad','दीया':'diya','राखी':'rakhi','होली':'holi',
+ 'हेयरकट':'haircut','पार्लर':'parlour','जिम':'gym','शैम्पू':'shampoo','लोन':'loan','प्रीमियम':'premium','एलआईसी':'lic','डिपॉजिट':'deposit','निवेश':'invest'});
+Object.assign(NUMW,{bis:20,pachees:25,pacchis:25,tis:30,pachaas:50,chaalis:40,pandra:15,gyaarah:11,baarah:12,ikkis:21,ikkees:21,baees:22,teis:23,chaubis:24,chhabbis:26,sattaais:27,atthaais:28,untis:29,dus:10});
+Object.assign(MULT,{hajar:1000,hajaar:1000});
+Object.assign(DEVA,{'और':'aur','फिर':'phir','तथा':'tatha','भी':'bhi','ये':'ye','यह':'yeh','वो':'wo','उसके':'uske','बाद':'baad',
+ 'लिया':'liya','ली':'li','लिये':'liye','खरीदा':'kharida','खरीदी':'kharidi','डलवाया':'dalwaya','डलवाए':'dalwaya','खाया':'khaya','पिया':'piya','भरवाया':'bharwaya','दिलाया':'dilaya',
+ 'सब्ज़ी':'sabzi','भिंडी':'bhindi','लौकी':'lauki','बैंगन':'baingan','करेला':'karela','अदरक':'adrak','मेथी':'methi','मिर्च':'mirch','नमक':'namak','हल्दी':'haldi','जीरा':'jeera','राजमा':'rajma','चना':'chana','पोहा':'poha','सूजी':'suji','मैदा':'maida','सेब':'seb','संतरा':'santra','अंगूर':'angoor','अनार':'anar','नारियल':'nariyal','धनिया':'dhaniya','नींबू':'nimbu','लहसुन':'lehsun','गुड़':'gud','घी':'ghee','सोयाबीन':'soya',
+ 'छोले':'chole','भटूरे':'bhature','लस्सी':'lassi','शेक':'shake','पास्ता':'pasta','कचौरी':'kachori','नमकीन':'namkeen','पानी पूरी':'pani puri','पानीपूरी':'pani puri','टिक्की':'tikki','वड़ा':'vada','इडली':'idli','उपमा':'upma','खीर':'kheer','रसगुल्ला':'rasgulla',
+ 'टैक्सी':'taxi','बस':'bus','टोल':'toll','पार्किंग':'parking','फास्टैग':'fastag','रिक्शा':'rickshaw','पेट्रोल पंप':'petrol',
+ 'वाईफाई':'wifi','इंटरनेट':'internet','गैस':'gas','सिलेंडर':'cylinder','पानी':'water','डीटीएच':'dth','नेटफ्लिक्स':'netflix',
+ 'टेस्ट':'test','चेकअप':'checkup','डेंटिस्ट':'dentist','फार्मेसी':'pharmacy','अपोलो':'apollo','इलाज':'treatment',
+ 'साबुन':'soap','झाड़ू':'broom','बाल्टी':'bucket','बल्ब':'bulb','मरम्मत':'repair','प्लंबर':'plumber','इलेक्ट्रीशियन':'electrician','कारपेंटर':'carpenter','मिस्त्री':'mistri','सफाई':'cleaning','पर्दा':'curtain','गद्दा':'mattress','बर्तन':'utensil',
+ 'साड़ी':'saree','कुर्ता':'kurta','जींस':'jeans','चप्पल':'chappal','घड़ी':'watch','बैग':'bag','गहने':'jewellery','गहना':'jewellery',
+ 'गेम':'game','पार्टी':'party','घूमने':'outing','मंदिर':'mandir','प्रसाद':'prasad','दीया':'diya','राखी':'rakhi','होली':'holi',
+ 'हेयरकट':'haircut','पार्लर':'parlour','जिम':'gym','शैम्पू':'shampoo','लोन':'loan','प्रीमियम':'premium','एलआईसी':'lic','डिपॉजिट':'deposit','निवेश':'invest'});
+Object.assign(NUMW,{bis:20,pachees:25,pacchis:25,tis:30,pachaas:50,chaalis:40,pandra:15,gyaarah:11,baarah:12,ikkis:21,ikkees:21,baees:22,teis:23,chaubis:24,chhabbis:26,sattaais:27,atthaais:28,untis:29,dus:10});
+Object.assign(MULT,{hajar:1000,hajaar:1000});
 Object.keys(DEVA).forEach(k=>{DEVA[k.normalize('NFC')]=DEVA[k]});
 // Hindi number words 1-99
 'एक दो तीन चार पांच छह सात आठ नौ दस ग्यारह बारह तेरह चौदह पंद्रह सोलह सत्रह अठारह उन्नीस बीस इक्कीस बाईस तेईस चौबीस पच्चीस छब्बीस सत्ताईस अट्ठाईस उनतीस तीस इकतीस बत्तीस तैंतीस चौंतीस पैंतीस छत्तीस सैंतीस अड़तीस उनतालीस चालीस इकतालीस बयालीस तैंतालीस चवालीस पैंतालीस छियालीस सैंतालीस अड़तालीस उनचास पचास इक्यावन बावन तिरपन चौवन पचपन छप्पन सत्तावन अट्ठावन उनसठ साठ इकसठ बासठ तिरसठ चौंसठ पैंसठ छियासठ सड़सठ अड़सठ उनहत्तर सत्तर इकहत्तर बहत्तर तिहत्तर चौहत्तर पचहत्तर छिहत्तर सतहत्तर अठहत्तर उनासी अस्सी इक्यासी बयासी तिरासी चौरासी पचासी छियासी सत्तासी अट्ठासी नवासी नब्बे इक्यानवे बानवे तिरानवे चौरानवे पचानवे छियानवे सत्तानवे अट्ठानवे निन्यानवे'.split(' ').forEach((w,i)=>{NUMW[w.normalize('NFC')]=i+1;delete DEVA[w.normalize('NFC')]});
@@ -502,7 +535,7 @@ const NOT_MONEY=new Set([...UNITS,'plate','plates','packet','packets','box','box
 const OFFSET={saadhe:0.5,sade:0.5,saade:0.5,sadhe:0.5,sawa:0.25,paune:-0.25};
 const has=(o,k)=>k!==undefined&&Object.prototype.hasOwnProperty.call(o,k);
 // Finds every number phrase ("2 hazaar 500", "do sau pachas", "1.5k") and picks the money one.
-function parseAmount(t){
+function parseAmount(t,runsMode){
   t=String(t||'').replace(/(\d)\s*\/-/g,'$1 ').replace(/(\d)(rs|rupees|rupaye)\b/g,'$1 $2').replace(/\b(rs|inr)\.?(\d)/g,'rs $2');
   const toks=t.split(/\s+/).filter(Boolean),runs=[];let r=null,off=0;
   const close=()=>{if(r){r.v=r.total+r.cur;runs.push(r);r=null}};
@@ -537,6 +570,7 @@ function parseAmount(t){
     if(!c.money&&c.from===c.to&&/^(do|ek|one)$/.test(toks[c.from]))return false; // "add kar do" is not ₹2
     return c.money||!NOT_MONEY.has(after);
   });
+  if(runsMode)return {toks,cands};
   if(!cands.length)return null;
   const pick=cands.find(c=>c.money)||cands.reduce((a,b)=>b.v>a.v?b:a);
   const used=new Set(pick.used);
@@ -572,6 +606,46 @@ function takeDate(t,today){
   const back=/\bday before yesterday\b|\bparso\b/.test(t)?2:/\b(kal|yesterday)\b/.test(t)?1:0;
   if(back){const d=new Date(today);d.setDate(d.getDate()-back);return {date:ymd(d),rest:t.replace(/\bday before yesterday\b/,' ')}}
   return {date:null,rest:t};
+}
+// Several entries in one sentence: "momos 100 aur petrol 400", "100 chai 50 samosa", "chai 20, samosa 30".
+const CONNECT=new Set(['aur','and','phir','fir','then','also','tatha','plus','uske','baad']);
+function parseMany(raw,accounts,ctx){
+  ctx=ctx||{};const today=ctx.today||new Date(),out=[];
+  const pieces=String(raw||'').split(/\s*(?:;|।|\n|,\s+)\s*/).filter(s=>s.trim());
+  for(const piece of pieces){
+    const td=takeDate(' '+norm(piece)+' ',today),rest=td.rest.trim();
+    const pa=parseAmount(rest,true),toks=pa?pa.toks:[];
+    const money=pa?pa.cands.filter(c=>c.money||c.v>=10):[];
+    let chunks=[rest];
+    if(money.length>=2){
+      const amountFirst=toks.slice(0,money[0].from).every(w=>STOP.has(w)||CONNECT.has(w));
+      const ranges=[];let start=0;
+      for(let k=0;k<money.length-1;k++){
+        const a=money[k],b=money[k+1],gap=[];
+        for(let i=a.to+1;i<b.from;i++)if(CONNECT.has(toks[i]))gap.push(i);
+        let end,next;
+        if(gap.length){end=gap[0];next=gap[gap.length-1]+1}
+        else if(amountFirst){end=b.from;next=b.from}
+        else{end=a.to+1;next=a.to+1}
+        ranges.push([start,end]);start=next;
+      }
+      ranges.push([start,toks.length]);
+      chunks=ranges.map(([s,e])=>toks.slice(s,e).filter((w,i,arr)=>!(CONNECT.has(w)&&(i===0||i===arr.length-1))).join(' '));
+    }
+    let list=chunks.map(c=>({e:parseEntry(c,accounts,ctx),c}));
+    if(chunks.length>1){
+      list=list.filter(x=>x.e.amount&&(x.e.note||x.e.type==='transfer'||x.e.type==='income'));
+      if(list.length<2)list=[{e:parseEntry(piece,accounts,ctx),c:piece}];
+    }
+    let prev=null;
+    for(const {e,c} of list){
+      if(!e.amount)continue;
+      if(td.date&&!e.dateSaid){e.date=td.date;e.dateSaid=true}
+      if(prev&&prev.accountSaid&&!e.accountSaid&&e.type!=='transfer'&&prev.type!=='transfer'&&e.type!=='income'){e.accountId=prev.accountId;e.inherited=true}
+      e.chunk=c;out.push(e);prev=e;
+    }
+  }
+  return out;
 }
 // Is this text about paying a credit card bill (and not buying something with a card)?
 const PAY_FILL=new Set(('card cards cc credit bank banks bill bills due dues outstanding payment payments pay paid paying repay repaid bhar bhara bhari bhar-diya chukaya chuka chuke clear cleared settle settled jama '+
@@ -899,7 +973,7 @@ function importText(S,text,accId,now,defDate){
 
 </script>
 <script>
-const VERSION=16;
+const VERSION=17;
 /* ================= icons ================= */
 const IC={
  groceries:'M5 9h14l-1.5 9a2 2 0 0 1-2 1.7h-7a2 2 0 0 1-2-1.7zM9 9l3-5 3 5',
@@ -1284,6 +1358,7 @@ function openSheet(d,fresh,hint){
   $('f-salary').checked=!!d.salary;delete $('f-salary').dataset.touched;
   $('f-del').hidden=fresh;$('f-del').textContent='Delete';
   $('f-hint').textContent=hint||'';
+  const hd=$('f-heard');hd.hidden=!d.heard;hd.innerHTML=d.heard?`I heard: “${esc(d.heard)}” <button type="button" class="linkb" data-act="reword">Fix the words</button>`:'';
   syncSheet();$('ov-entry').hidden=false;
   setTimeout(()=>(fresh?$('f-save'):$('f-amt')).focus(),30);
 }
@@ -1294,6 +1369,7 @@ function readSheet(){
   let date=$('f-date').value||draft.date;if(date>todayStr())date=todayStr();
   const t={...draft,type:ty,amount,date,accountId:$('f-acc').value,kind:'tx'};
   if(!t.accountId){$('f-hint').textContent='Add an account first.';return null}
+  delete t.heard;delete t.chunk;delete t.inherited;delete t.others;delete t.ambiguous;
   t.note=ty==='transfer'?'':$('f-note').value.trim();
   if(ty==='transfer'){
     t.toAccountId=$('f-to').value;t.category=null;
@@ -1362,15 +1438,11 @@ function saveMonthStart(){
 }
 function openType(prefill){
   $('toast').hidden=true;
-  $('sh-type').innerHTML=`<div class="grab"></div><h2>Add an entry</h2><input id="t-in" type="text" autocomplete="off" enterkeyhint="send" placeholder="1000 momos yes bank" aria-label="Entry" value="${esc(prefill||'')}"><p class="hint">${isIOS?'Tap the microphone on your keyboard to speak. Hindi and English both work.':'Type it the way you would say it.'}</p><div class="examples">${['1000 momos','500 ka doodh','salary aayi 80000','petrol 400 cash','paid HDFC bill 5000'].map(x=>`<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="btns"><button class="btn" data-act="close-type">Cancel</button><span class="grow"></span><button class="btn primary" data-act="submit-type">Add</button></div>`;
+  $('sh-type').innerHTML=`<div class="grab"></div><h2>Add an entry</h2><textarea id="t-in" rows="2" autocomplete="off" enterkeyhint="send" placeholder="1000 momos yes bank" aria-label="Entry">${esc(prefill||'')}</textarea><p class="hint">${isIOS?'Tap the microphone on your keyboard to speak. Hindi and English both work.':'Type it the way you would say it. Several at once also work: “momos 100 aur petrol 400”.'}</p><div class="examples">${['1000 momos','500 ka doodh','chai 20 aur samosa 30','salary aayi 80000','petrol 400 cash','paid HDFC bill 5000'].map(x=>`<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div><div class="btns"><button class="btn" data-act="close-type">Cancel</button><span class="grow"></span><button class="btn primary" data-act="submit-type">Add</button></div>`;
   $('ov-type').hidden=false;setTimeout(()=>$('t-in')&&$('t-in').focus(),60);
 }
-function closeType(){$('ov-type').hidden=true}
-function submitText(text){
-  text=String(text||'').trim();if(!text)return;
-  if(!S.accounts.length){toast('Set up an account first.');return}
-  const p=parseEntry(text,S.accounts,{learned:S.learned,cardDues:cardDues(S,todayStr())});
-  if(!p.amount){toast('I could not find an amount. Try “1000 momos”.');openType(text);return}
+function closeType(){$('ov-type').hidden=true;multi=null}
+function prepare(p){
   let hint='';
   if(!p.accountId||!accById(p.accountId)){
     const def=accById(S.lastAcc)||S.accounts.find(a=>a.type==='bank')||S.accounts[0];
@@ -1382,8 +1454,58 @@ function submitText(text){
     const cards=S.accounts.filter(a=>a.type==='card'),m=cards.filter(c=>{const cy=cardCycle(S,c,todayStr());return cy&&Math.abs(cy.billed-p.amount)<0.5});
     p.toAccountId=(m[0]||cards[0]).id;hint='Which card did you pay? Check “To account” before saving.';
   }
+  return hint;
+}
+function submitText(text){
+  text=String(text||'').trim();if(!text)return;
+  if(!S.accounts.length){toast('Set up an account first.');return}
+  const ctx={learned:S.learned,cardDues:cardDues(S,todayStr())};
+  const list=parseMany(text,S.accounts,ctx);
+  if(!list.length){toast('I could not find an amount. Try “1000 momos”.');openType(text);return}
+  if(list.length>1){list.forEach(prepare);openMulti(list,text);return}
+  const p=list[0];let hint=prepare(p);
   if(p.others&&p.others.length)hint=`I heard more than one amount. I took ${fmt(p.amount)}; add ${p.others.map(v=>fmt(v)).join(', ')} as a separate entry. ${hint}`;
-  openSheet(p,true,hint);
+  p.heard=text;openSheet(p,true,hint);
+}
+/* ---- several entries from one sentence ---- */
+let multi=null;
+const mTypeLabel=p=>p.type==='transfer'?(p.billPay?'Card bill':'Move money'):p.type==='income'?(p.salary?'Salary':'Money in'):p.type==='refund'?'Refund':'Spent';
+function openMulti(rows,heard){
+  multi={rows:rows.map(p=>({...p,suggested:p.category})),heard};paintMulti();$('toast').hidden=true;$('ov-type').hidden=false;
+}
+function multiTotal(){return multi.rows.reduce((n,r)=>n+(money(r.amount)||0),0)}
+function paintMulti(){
+  if(!multi)return;
+  const rows=multi.rows;
+  const cat=(sel)=>CATS.filter(c=>c.id!=='income').map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.label)}</option>`).join('');
+  const acc=(sel,skip)=>S.accounts.filter(a=>a.id!==skip).map(a=>`<option value="${esc(a.id)}" ${a.id===sel?'selected':''}>${esc(a.name)}</option>`).join('');
+  $('sh-type').innerHTML=`<div class="grab"></div><h2>${rows.length} entries</h2><p class="hint" style="margin-top:-4px">I heard: “${esc(multi.heard)}”. Check each one, then Save all.</p>
+  ${rows.map((p,i)=>`<div class="mrow"><div class="mtop"><b>${i+1}</b><span>${esc(mTypeLabel(p))}</span><button type="button" class="linkb" data-act="multi-del" data-id="${i}">Remove</button></div>
+   <div class="two"><label>Amount (₹)<input data-mr="amt" data-i="${i}" inputmode="decimal" value="${esc(p.amount)}"></label>${p.type==='transfer'?`<label>To<select data-mr="to" data-i="${i}">${acc(p.toAccountId,p.accountId)}</select></label>`:`<label>What for<input data-mr="note" data-i="${i}" value="${esc(p.note)}"></label>`}</div>
+   <div class="two">${p.type==='expense'||p.type==='refund'?`<label>Category<select data-mr="cat" data-i="${i}">${cat(p.category)}</select></label>`:'<span></span>'}<label>${p.type==='transfer'?'Paid from':p.type==='income'?'Into':'Paid with'}<select data-mr="acc" data-i="${i}">${acc(p.accountId)}</select></label></div></div>`).join('')}
+  <div class="btns"><button class="btn" data-act="close-type">Cancel</button><span class="grow"></span><button class="btn primary" data-act="multi-save">Save all · <span id="m-total">${fmt(multiTotal())}</span></button></div>`;
+}
+function multiSave(){
+  if(!multi)return;
+  const now=Date.now(),made=[];
+  for(const [i,r] of multi.rows.entries()){
+    const a=money(r.amount);
+    if(!(a>0)){toast(`Entry ${i+1}: enter the amount as a number.`);return}
+    if(r.type==='transfer'&&(!r.toAccountId||r.toAccountId===r.accountId)){toast(`Entry ${i+1}: pick a different account to pay.`);return}
+    const to=accById(r.toAccountId);
+    made.push({kind:'tx',id:uid()+'_'+i,date:r.date,type:r.type,amount:a,
+      note:r.type==='transfer'?(to&&to.type==='card'?to.name+' bill':'Transfer to '+(to?to.name:'account')):String(r.note||'').trim(),
+      category:r.type==='income'?'income':r.type==='transfer'?null:(r.category||'misc'),accountId:r.accountId,toAccountId:r.type==='transfer'?r.toAccountId:null,createdAt:now+i,...(r.type==='income'&&r.salary?{salary:true}:{})});
+  }
+  const dups=made.filter(t=>findDup(S,t)),keep=made.filter(t=>!dups.includes(t));
+  if(!keep.length){toast('All of these are already saved.');return}
+  const undo=snapshot();
+  multi.rows.forEach((r,i)=>{const t=made[i];if(keep.includes(t)&&(t.type==='expense'||t.type==='refund')&&t.note&&t.category!==r.suggested)learnKeys(t.note).forEach(k=>S.learned[k]=t.category)});
+  S.tx.push(...keep);S.lastAcc=keep[keep.length-1].accountId;localSave();
+  closeType();multi=null;
+  const q=periods().find(x=>inP(keep[0].date,x));if(q)pkey=q.start;
+  render();
+  toast(`Saved ${keep.length} ${keep.length===1?'entry':'entries'} · ${fmt(keep.reduce((n,t)=>n+t.amount,0))}.`+(dups.length?` Skipped ${dups.length} already there.`:''),undo);
 }
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1395,11 +1517,24 @@ function paintListen(){
   h.textContent=liveText||'Listening… say it like “1000 rupees gaye momos”';h.classList.toggle('ph',!liveText);
   document.querySelectorAll('.langs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===vlang));
 }
+// The phone offers a few guesses for each phrase. Take the one that makes the most sense as an entry.
+function bestAlt(res){
+  const alts=[];for(let i=0;i<res.length;i++)alts.push(res[i].transcript||'');
+  if(!res.isFinal||alts.length<2)return alts[0]||'';
+  let best=alts[0],bs=-1;
+  alts.forEach((s,i)=>{
+    let sc=0;try{const p=parseEntry(s,S.accounts,{learned:S.learned});sc=(p.amount?4:0)+(p.category?2:0)+(p.accountSaid?1:0)+(p.dateSaid?0.5:0)}catch(e){}
+    sc-=i*0.1; // the phone's own first choice wins a tie
+    if(sc>bs){bs=sc;best=s}
+  });
+  return best;
+}
+const HEARD_WAIT=8000,FIRST_WAIT=15000;
 function armTimer(ms){clearTimeout(vTimer);vTimer=setTimeout(finishVoice,ms)}
 let lastStart=0,quick=0;
 function startRec(){
-  lastStart=Date.now();rec=new SR();rec.lang=vlang;rec.continuous=!isIOS;rec.interimResults=true;rec.maxAlternatives=1;
-  rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=e.results[i][0].transcript+' ';liveText=(voiceBase+' '+t).trim();paintListen();armTimer(5000)};
+  lastStart=Date.now();rec=new (window.SpeechRecognition||window.webkitSpeechRecognition)();rec.lang=vlang;rec.continuous=!isIOS;rec.interimResults=true;rec.maxAlternatives=5;
+  rec.onresult=e=>{let t='';for(let i=0;i<e.results.length;i++)t+=bestAlt(e.results[i])+' ';liveText=(voiceBase+' '+t).replace(/\s+/g,' ').trim();paintListen();armTimer(HEARD_WAIT)};
   rec.onerror=e=>{
     const er=e.error;if(er==='no-speech'||er==='aborted')return;
     const brave=!!(navigator.brave);
@@ -1424,8 +1559,8 @@ function startRec(){
 }
 function openListen(){
   $('toast').hidden=true;wantVoice=true;quick=0;liveText='';voiceBase='';vStarted=Date.now();
-  $('sh-listen').innerHTML=`<div class="grab"></div><div class="pulse">${svg('mic')}</div><div class="heard ph" id="heard"></div><div class="langs" role="group" aria-label="Language you speak"><button data-l="hi-IN">हिंदी</button><button data-l="en-IN">English</button></div><p class="hint">It keeps listening until you pause for a few seconds, or tap Done.</p><div class="btns" style="width:100%"><button class="btn" data-act="listen-type">Type instead</button><span class="grow"></span><button class="btn primary" data-act="listen-done">Done</button></div>`;
-  $('ov-listen').hidden=false;paintListen();startRec();armTimer(12000);
+  $('sh-listen').innerHTML=`<div class="grab"></div><div class="pulse">${svg('mic')}</div><div class="heard ph" id="heard"></div><div class="langs" role="group" aria-label="Language you speak"><button data-l="hi-IN">हिंदी</button><button data-l="en-IN">English</button></div><p class="hint">Take your time. It stops after a long pause, or tap Done. You can say several together: “momos 100 aur petrol 400”.</p><div class="btns" style="width:100%"><button class="btn" data-act="listen-type">Type instead</button><span class="grow"></span><button class="btn primary" data-act="listen-done">Done</button></div>`;
+  $('ov-listen').hidden=false;paintListen();startRec();armTimer(FIRST_WAIT);
 }
 function closeListen(){wantVoice=false;clearTimeout(vTimer);try{rec&&rec.abort()}catch(e){}$('ov-listen').hidden=true}
 function finishVoice(){
@@ -1615,6 +1750,9 @@ document.addEventListener('click',e=>{
   else if(act==='addcard'){go('settings');setTimeout(()=>{const i=$('na-name');if(i){i.scrollIntoView({block:'center'});i.focus()}},80)}
   else if(act==='export')exportBackup();
   else if(act==='import')importLines();
+  else if(act==='reword'){const w=draft&&draft.heard;closeSheet();openType(w||'')}
+  else if(act==='multi-del'){multi.rows.splice(+id,1);if(!multi.rows.length){closeType();multi=null}else paintMulti()}
+  else if(act==='multi-save')multiSave();
   else if(act==='restore-go')doRestore(false);
   else if(act==='restore-keep')doRestore(true);
   else if(act==='reload')location.reload();
@@ -1638,6 +1776,11 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const el=e.target;
   if(el.id==='act-q'){actQuery=el.value;$('act-list').innerHTML=actRows();$('act-title').innerHTML=actTitle()}
+  if(el.dataset&&el.dataset.mr&&multi){
+    const r=multi.rows[+el.dataset.i],k=el.dataset.mr;
+    if(r){if(k==='amt'){r.amount=el.value;const m=$('m-total');if(m)m.textContent=fmt(multiTotal())}else if(k==='note')r.note=el.value;else if(k==='cat')r.category=el.value;else if(k==='acc')r.accountId=el.value;else if(k==='to')r.toAccountId=el.value}
+    return;
+  }
   if(el.dataset&&el.dataset.su){const c=setupCards[+el.dataset.i];if(c)c[el.dataset.su]=el.value}
 });
 document.addEventListener('change',e=>{
@@ -1654,7 +1797,7 @@ document.addEventListener('change',e=>{
   localSave();
 });
 document.addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&e.target.id==='t-in'){e.preventDefault();const v=e.target.value;closeType();submitText(v)}
+  if(e.key==='Enter'&&e.target.id==='t-in'&&!e.shiftKey){e.preventDefault();const v=e.target.value;closeType();submitText(v)}
   if(e.key==='Escape'){if(!$('ov-entry').hidden)closeSheet();else if(!$('ov-type').hidden)closeType();else if(!$('ov-listen').hidden)closeListen();else if($('ov-tour')&&!$('ov-tour').hidden)closeTour()}
 });
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pbamt]');if(b&&$('pb-amt'))$('pb-amt').value=b.dataset.pbamt});
