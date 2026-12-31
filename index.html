@@ -343,6 +343,30 @@ button.startrow{width:100%;border:0;color:inherit;text-align:left;position:relat
 .mtop .linkb{margin-left:auto}
 #t-in{width:100%;resize:none;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:12px;padding:11px 12px;font-size:16px;min-height:56px}
 
+#main{touch-action:pan-y pinch-zoom}
+.grab{position:relative;touch-action:none;cursor:grab}.grab::after{content:'';position:absolute;inset:-16px -70px}
+.accsel{display:grid;grid-template-columns:1fr auto 18px;grid-template-areas:"n b c" "k m c";align-items:center;column-gap:10px;width:100%;text-align:left;border:0;border-radius:20px;padding:14px 16px;color:#fff;background:linear-gradient(135deg,hsl(var(--h) 45% 42%),hsl(var(--h) 50% 28%));box-shadow:0 6px 18px hsl(var(--h) 50% 25%/.25)}
+.accsel .n{grid-area:n;font:600 17px var(--font-ui,system-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.accsel .k{grid-area:k;font-size:12px;opacity:.8}
+.accsel .b{grid-area:b;font:500 20px var(--font-num);text-align:right}
+.accsel .m{grid-area:m;font-size:12px;opacity:.8;text-align:right}
+.accsel .chev{grid-area:c;width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pickl{display:flex;flex-direction:column;gap:6px}
+.pickrow{display:flex;align-items:center;gap:12px;border:1px solid var(--rule);background:var(--paper);border-radius:14px;padding:12px 14px;text-align:left}
+.pickrow[hidden]{display:none}
+.pickrow i{width:12px;height:12px;border-radius:50%;background:hsl(var(--h) 55% 48%);flex:none}
+.pickrow .w{flex:1;min-width:0;display:flex;flex-direction:column}.pickrow .w b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pickrow small{font-size:12px;color:var(--muted)}
+.pickrow .a{display:flex;flex-direction:column;align-items:flex-end;font:500 15px var(--font-num)}
+.pickrow[aria-current="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.tr-body{display:flex;flex-direction:column;gap:10px}
+.tr-body.sl-r{animation:slR .28s ease}.tr-body.sl-l{animation:slL .28s ease}
+@keyframes slR{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes slL{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+.tr-swipe{text-align:center;font-size:12px;color:var(--muted);padding:4px 0 2px}
+.tour{touch-action:pan-y}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 16px 6px;font-size:12px;color:var(--muted)}.mhead b{font-size:13px;color:var(--ink);font-weight:600}.mhead.end{justify-content:center;padding:12px 16px}
+.list .mhead:first-child{padding-top:10px}
+
 </style>
 </head>
 <body>
@@ -836,6 +860,20 @@ function oldCardDebtPaid(S,p){
   }
   return Math.round(sum*100)/100;
 }
+// Everything about one account's ledger. p = a month, or null for the whole diary.
+function ledgerFor(S,acc,p){
+  const card=acc.type==='card';
+  const rows=S.tx.filter(t=>(!p||inP(t.date,p))&&(t.accountId===acc.id||t.toAccountId===acc.id)).sort(sortTx);
+  const open=p?balanceAt(S,acc,p.start):Math.round((+acc.opening||0)*100)/100;
+  let run=open,inn=0,out=0,outSp=0,outXf=0;
+  const lines=rows.map(t=>{
+    const d=delta(acc,t);run+=d;
+    if(card){if(d>0)out+=d;else inn-=d}else{if(d>0)inn+=d;else{out-=d;if(t.type==='transfer')outXf-=d;else outSp-=d}}
+    return {t,d,run:Math.round(run*100)/100};
+  });
+  const r=n=>Math.round(n*100)/100;
+  return {lines,open,close:r(run),inn:r(inn),out:r(out),outSp:r(outSp),outXf:r(outXf)};
+}
 // "Left" for a month: what you started with plus money in, minus spending, minus old card bills you paid.
 function monthLeft(S,p){
   const ms=monthStart(S,p),st=stats(S,p),paidOld=oldCardDebtPaid(S,p),avail=ms.carry+st.income;
@@ -976,7 +1014,7 @@ function importText(S,text,accId,now,defDate){
 
 </script>
 <script>
-const VERSION=18;
+const VERSION=19;
 /* ================= icons ================= */
 const IC={
  groceries:'M5 9h14l-1.5 9a2 2 0 0 1-2 1.7h-7a2 2 0 0 1-2-1.7zM9 9l3-5 3 5',
@@ -1234,21 +1272,33 @@ function vActivity(){
   return `<section><div class="sec-h"><h2 id="act-title">${actTitle()}</h2></div><input class="search" id="act-q" type="search" placeholder="Search by name, card or amount" value="${esc(actQuery)}" aria-label="Search entries"><div class="chips" style="margin-top:10px">${f('all','All')}${f('spent','Spent')}${f('in','Money in')}${f('bills','Transfers')}</div></section>
   <div id="act-list">${actRows()}</div>`;
 }
+const dShortY=d=>dShort(d)+(d.slice(0,4)!==todayStr().slice(0,4)?' '+d.slice(0,4):'');
+const kindOf=a=>a.type==='card'?'Credit card':a.type==='cash'?'Cash':'Bank account';
+const hueOfAcc=a=>{const i=S.accounts.indexOf(a);return a.type==='card'?[262,330,24,200,150,45][i%6]:a.type==='cash'?135:195};
 function vLedger(){
   if(!S.accounts.length)return emptyBox('Add an account first.');
   if(!ledgerAcc||!accById(ledgerAcc))ledgerAcc=(S.accounts.find(a=>a.type==='bank')||S.accounts[0]).id;
-  const acc=accById(ledgerAcc),p=curPeriod(),card=acc.type==='card';
-  const rows=S.tx.filter(t=>inP(t.date,p)&&(t.accountId===acc.id||t.toAccountId===acc.id)).sort(sortTx);
-  const open=balanceAt(S,acc,p.start);let run=open,inn=0,out=0,outSp=0,outXf=0;
-  const lines=rows.map(t=>{
-    const d=delta(acc,t);run+=d;if(card){if(d>0)out+=d;else inn-=d}else{if(d>0)inn+=d;else{out-=d;if(t.type==='transfer')outXf-=d;else outSp-=d}}
-    const money=card?-d:d,ds=describe(t,acc.id),cid=t.type==='income'?'income':t.type==='transfer'?'transfer':(t.category||'misc');
-    return `<button class="item${t.salary?' story':''}" data-act="edit" data-id="${esc(t.id)}">${ciHtml(cid)}<span class="w"><b>${esc(ds.title)}</b><i>${esc(dShort(t.date))} · ${esc(ds.sub)}</i></span><span class="a ${money>0?'in':'out'}">${fmt(money,true)}<small>${card?'owe ':''}${fmt(run)}</small></span></button>`;
-  });
-  const chips=S.accounts.map(a=>`<button class="chip" aria-pressed="${a.id===acc.id}" data-act="pick" data-id="${esc(a.id)}">${esc(a.name)}</button>`).join('');
-  return `<section><div class="sec-h"><h2>Ledger</h2></div><div class="chips">${chips}</div></section>${card?billsHtml(acc.id):''}
-  <section class="stats4"><div class="card stat"><small>${card?'Owed at start':'Started with'}</small><b>${fmt(open)}</b></div><div class="card stat"><small>${card?'Owed now':'Balance now'}</small><b>${fmt(run)}</b></div><div class="card stat"><small>${card?'Paid or refunded':'Came in'}</small><b class="in">${fmt(inn)}</b></div><div class="card stat"><small>${card?'Spent':'Went out'}</small><b class="out">${fmt(out)}</b>${(!card&&outXf>0)?`<i class="sub">${fmt(outSp)} spent + ${fmt(outXf)} moved to cards or accounts</i>`:''}</div></section>
-  <section class="card list">${lines.length?lines.join(''):emptyBox('No entries for this account in '+esc(p.label)+'.','book')}</section>`;
+  const acc=accById(ledgerAcc),card=acc.type==='card',L=ledgerFor(S,acc,null);
+  const n=S.accounts.length,idx=S.accounts.indexOf(acc),now=balanceAt(S,acc),ps=periods();
+  // the whole history, newest first, in one list under month headings: nothing to tap to find an entry
+  const groups=[];
+  for(const {t,d,run} of L.lines.slice().reverse().slice(0,400)){
+    const p=ps.find(x=>inP(t.date,x)),key=p?p.start:'';
+    if(!groups.length||groups[groups.length-1].key!==key)groups.push({key,label:p?p.label:'',inn:0,out:0,items:[]});
+    const g=groups[groups.length-1],money=card?-d:d,ds=describe(t,acc.id),cid=t.type==='income'?'income':t.type==='transfer'?'transfer':(t.category||'misc');
+    if(money>0)g.inn+=money;else g.out-=money;
+    g.items.push(`<button class="item${t.salary?' story':''}" data-act="edit" data-id="${esc(t.id)}">${ciHtml(cid)}<span class="w"><b>${esc(ds.title)}</b><i>${esc(dShortY(t.date))} · ${esc(ds.sub)}</i></span><span class="a ${money>0?'in':'out'}">${fmt(money,true)}<small>${card?'owe ':''}${fmt(run)}</small></span></button>`);
+  }
+  const body=groups.length?groups.map(g=>`<div class="mhead"><b>${esc(g.label)}</b><span>in ${fmtC(g.inn)} · out ${fmtC(g.out)}</span></div>${g.items.join('')}`).join('')+`<div class="mhead end"><span>${card?'Owed':'Started with'} ${fmt(L.open)} when the diary began</span></div>`:emptyBox('Nothing recorded for this account yet.','book');
+  return `<section><div class="sec-h"><h2>Ledger</h2></div>
+  <button type="button" class="accsel" style="--h:${hueOfAcc(acc)}" data-act="pick-open" aria-haspopup="dialog" aria-label="Choose account. ${esc(acc.name)}, ${idx+1} of ${n}"><span class="n">${esc(acc.name)}</span><span class="k">${kindOf(acc)}${n>1?' · '+(idx+1)+' of '+n+' · swipe to change':''}</span><span class="b">${fmt(card&&now<0?-now:now)}</span><span class="m">${card?(now<0?'paid extra':'owed now'):'balance now'}</span><svg viewBox="0 0 24 24" class="chev" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button></section>${card?billsHtml(acc.id):''}
+  <section class="card list">${body}</section>${L.lines.length>400?'<p class="hint">Showing the latest 400.</p>':''}`;
+}
+function openAccountPicker(){
+  $('toast').hidden=true;
+  const rows=S.accounts.map(a=>{const b=balanceAt(S,a);return `<button type="button" class="pickrow" data-act="pick" data-id="${esc(a.id)}" data-name="${esc(a.name.toLowerCase())}" aria-current="${a.id===ledgerAcc}"><i style="--h:${hueOfAcc(a)}"></i><span class="w"><b>${esc(a.name)}</b><small>${kindOf(a)}</small></span><span class="a">${fmt(a.type==='card'&&b<0?-b:b)}<small>${a.type==='card'?(b<0?'paid extra':'owed'):'balance'}</small></span></button>`}).join('');
+  $('sh-type').innerHTML=`<div class="grab"></div><h2>Choose account</h2>${S.accounts.length>6?'<input id="pick-q" type="search" placeholder="Search accounts" autocomplete="off" aria-label="Search accounts">':''}<div class="pickl">${rows}</div>`;
+  $('ov-type').hidden=false;
 }
 function bar(label,val,max,sub,h){return `<div class="bar"><div class="h"><span>${esc(label)}</span><span>${fmt(val)}</span></div><div class="tr"><div class="fl" style="width:${max>0?Math.max(2,Math.round(Math.abs(val)/max*100)):0}%;--h:${h||190}"></div></div>${sub?`<div class="s">${esc(sub)}</div>`:''}</div>`}
 function vReport(){
@@ -1306,7 +1356,7 @@ function render(){
   const p=curPeriod(),ps=periods(),i=ps.indexOf(p);
   $('m-label').innerHTML=p?esc(p.label)+(p.salary&&p.start?`<small>from ${esc(dShort(p.start))}</small>`:''):'';
   $('m-prev').disabled=i<=0;$('m-next').disabled=i>=ps.length-1;
-  $('month').hidden=(view==='settings'||!p);
+  $('month').hidden=(view==='settings'||view==='ledger'||!p);
   document.querySelectorAll('nav .tab').forEach(b=>{if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   const fn={home:vHome,ledger:vLedger,report:vReport,activity:vActivity,settings:vSettings}[view];
   const sc=$('main').scrollTop;
@@ -1396,11 +1446,12 @@ function saveSheet(){
   const before=periods().length;
   saveTx(t);closeSheet();
   const acc=accById(t.accountId);
-  if(t.date<curPeriod().start||t.date>=curPeriod().end){const q=periods().find(x=>inP(t.date,x));if(q)pkey=q.start}
+  let movedTo=null;
+  if(t.date<curPeriod().start||t.date>=curPeriod().end){const q=periods().find(x=>inP(t.date,x));if(q){pkey=q.start;movedTo=q.label}}
   render();
   if(isNew&&acc){
     const bal=balanceAt(S,acc),c=t.type==='transfer'?'transfer':t.type==='income'?(t.salary?'salary':'money in'):(CAT[t.category]||CAT.misc).label;
-    let msg=`Saved ${fmt(t.amount)} · ${c} · ${acc.name}. ${acc.type==='card'?'Owed now':'Balance now'} ${fmt(bal)}`;
+    let msg=`Saved ${fmt(t.amount)} · ${c} · ${acc.name}. ${acc.type==='card'?'Owed now':'Balance now'} ${fmt(bal)}`+(movedTo?` · shown under ${movedTo}`:'');
     if(t.salary&&periods().length>before){const q=periods().find(x=>x.start===t.date);if(q){pkey=q.start;render();msg=`Salary saved. A new month starts today: ${q.label}.`}}
     const was=S.lastAcc0;toast(msg,()=>{removeTx(t.id);S.lastAcc=was;localSave();render();toast('Entry removed.')});
   }
@@ -1710,18 +1761,66 @@ function tourSlides(){return [
  {t:'Keep a backup',d:'Everything is saved only on this phone. Save a backup file from More once in a while and keep it in Drive, iCloud or WhatsApp to yourself.',
   s:`<div class="tr-scene"><div class="tr-file">📄<small>backup.json</small></div><div class="tr-vault"><b>Drive · iCloud · WhatsApp</b><span class="tick">✓</span></div></div>`}
 ]}
-let tourI=0;
+let tourI=0,tourDir='';
 function tourPaint(){
   const sl=tourSlides(),s=sl[tourI],last=tourI===sl.length-1;
-  $('ov-tour').innerHTML=`<div class="tr-card" role="dialog" aria-modal="true" aria-label="Quick tour"><div class="tr-top"><span>${tourI+1} of ${sl.length}</span>${last?'':'<button class="tr-skip" data-tr="skip">Skip tour</button>'}</div><div class="tr-stage" key="${tourI}">${s.s}</div><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p><div class="tr-dots">${sl.map((_,i)=>`<button data-tr="go" data-i="${i}" aria-label="Step ${i+1}" aria-current="${i===tourI}"></button>`).join('')}</div><div class="btns"><button class="btn" data-tr="back" ${tourI?'':'disabled'}>Back</button><span class="grow"></span><button class="btn primary" data-tr="${last?'skip':'next'}">${last?'Start using it':'Next'}</button></div></div>`;
+  $('ov-tour').innerHTML=`<div class="tr-card" role="dialog" aria-modal="true" aria-label="Quick tour"><div class="tr-top"><span>${tourI+1} of ${sl.length}</span>${last?'':'<button class="tr-skip" data-tr="skip">Skip</button>'}</div><div class="tr-body ${tourDir}"><div class="tr-stage" key="${tourI}">${s.s}</div><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p></div><div class="tr-dots">${sl.map((_,i)=>`<button data-tr="go" data-i="${i}" aria-label="Step ${i+1}" aria-current="${i===tourI}"></button>`).join('')}</div>${last?'<div class="btns"><button class="btn primary wide" data-tr="skip">Start using it</button></div>':'<div class="tr-swipe">Swipe to continue</div>'}</div>`;
 }
+function tourGo(n){const t=Math.max(0,Math.min(tourSlides().length-1,n));if(t===tourI)return;tourDir=t>tourI?'sl-r':'sl-l';tourI=t;tourPaint()}
 function openTour(){
   if(!$('ov-tour')){const o=document.createElement('div');o.id='ov-tour';o.className='overlay tour';document.body.appendChild(o);
-    o.addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b)return;const a=b.dataset.tr;
-      if(a==='next'){tourI++;tourPaint()}else if(a==='back'){tourI=Math.max(0,tourI-1);tourPaint()}else if(a==='go'){tourI=+b.dataset.i;tourPaint()}else if(a==='skip')closeTour()})}
-  tourI=0;$('toast').hidden=true;tourPaint();$('ov-tour').hidden=false;
+    o.addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b)return;const a=b.dataset.tr;if(a==='go')tourGo(+b.dataset.i);else if(a==='skip')closeTour()});
+    swipeable(o,dir=>tourGo(tourI+dir),{mouse:true})}
+  tourI=0;tourDir='';$('toast').hidden=true;tourPaint();$('ov-tour').hidden=false;
 }
 function closeTour(){$('ov-tour').hidden=true;try{localStorage.setItem('rd-toured','1')}catch(e){}}
+
+/* ================= swipe ================= */
+// dir: +1 when the finger moves left (next), -1 when it moves right (previous)
+function swipeable(el,cb,o){
+  o=o||{};let x0=0,y0=0,t0=0,live=false;
+  el.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&!o.mouse){live=false;return}
+    if(o.ignore&&e.target.closest(o.ignore)){live=false;return}
+    x0=e.clientX;y0=e.clientY;t0=Date.now();live=true;
+  });
+  el.addEventListener('pointerup',e=>{
+    if(!live)return;live=false;
+    const dx=e.clientX-x0,dy=e.clientY-y0;
+    if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.6&&Date.now()-t0<900)cb(dx<0?1:-1);
+  });
+  el.addEventListener('pointercancel',()=>{live=false});
+}
+function moveAccount(dir){
+  const i=S.accounts.findIndex(a=>a.id===ledgerAcc),n=i+dir;
+  if(i<0||n<0||n>=S.accounts.length)return;
+  ledgerAcc=S.accounts[n].id;render();
+}
+function onMainSwipe(dir){
+  if($('ov-entry').hidden===false||$('ov-type').hidden===false||$('ov-listen').hidden===false||$('ov-setup').hidden===false)return;
+  if(view==='ledger')moveAccount(dir);
+  else if(view==='home'||view==='report'||view==='activity')stepPeriod(dir);
+}
+// drag a sheet down by its handle to close it
+function dragToClose(){
+  const closers={'ov-entry':()=>closeSheet(),'ov-type':()=>closeType(),'ov-listen':()=>closeListen()};
+  let sh=null,y0=0;
+  document.addEventListener('pointerdown',e=>{
+    const g=e.target.closest('.sheet .grab');if(!g)return;
+    sh=g.closest('.sheet');y0=e.clientY;sh.style.transition='none';
+    try{g.setPointerCapture(e.pointerId)}catch(_){}
+  });
+  document.addEventListener('pointermove',e=>{if(sh)sh.style.transform=`translateY(${Math.max(0,e.clientY-y0)}px)`});
+  const end=e=>{
+    if(!sh)return;const s=sh,dy=e.clientY-y0;sh=null;
+    s.style.transition='transform .2s';s.style.transform='';
+    const ov=s.closest('.overlay');
+    if(dy>90&&ov&&closers[ov.id])closers[ov.id]();
+    setTimeout(()=>{s.style.transition=''},220);
+  };
+  document.addEventListener('pointerup',end);
+  document.addEventListener('pointercancel',()=>{if(sh){sh.style.transform='';sh=null}});
+}
 
 /* ================= events ================= */
 document.addEventListener('click',e=>{
@@ -1736,7 +1835,8 @@ document.addEventListener('click',e=>{
   const act=b.dataset.act,id=b.dataset.id;
   if(act==='edit'){const t=S.tx.find(x=>x.id===id);if(t)openSheet(t,false)}
   else if(act==='ledger'){ledgerAcc=id;go('ledger')}
-  else if(act==='pick'){ledgerAcc=id;render()}
+  else if(act==='pick'){ledgerAcc=id;closeType();render()}
+  else if(act==='pick-open')openAccountPicker();
   else if(act==='goto')go(id);
   else if(act==='tour')openTour();
   else if(act.startsWith('bill-'))billAction(act,id);
@@ -1778,6 +1878,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const el=e.target;
   if(el.id==='act-q'){actQuery=el.value;$('act-list').innerHTML=actRows();$('act-title').innerHTML=actTitle()}
+  if(el.id==='pick-q'){const v=el.value.trim().toLowerCase();document.querySelectorAll('.pickrow').forEach(r=>r.hidden=!!v&&!r.dataset.name.includes(v));return}
   if(el.dataset&&el.dataset.mr&&multi){
     const r=multi.rows[+el.dataset.i],k=el.dataset.mr;
     if(r){if(k==='amt'){r.amount=el.value;const m=$('m-total');if(m)m.textContent=fmt(multiTotal())}else if(k==='note')r.note=el.value;else if(k==='cat')r.category=el.value;else if(k==='acc')r.accountId=el.value;else if(k==='to')r.toAccountId=el.value}
@@ -1800,10 +1901,13 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.id==='t-in'&&!e.shiftKey){e.preventDefault();const v=e.target.value;closeType();submitText(v)}
+  if($('ov-tour')&&!$('ov-tour').hidden){if(e.key==='ArrowRight')tourGo(tourI+1);else if(e.key==='ArrowLeft')tourGo(tourI-1)}
   if(e.key==='Escape'){if(!$('ov-entry').hidden)closeSheet();else if(!$('ov-type').hidden)closeType();else if(!$('ov-listen').hidden)closeListen();else if($('ov-tour')&&!$('ov-tour').hidden)closeTour()}
 });
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pbamt]');if(b&&$('pb-amt'))$('pb-amt').value=b.dataset.pbamt});
 document.querySelectorAll('nav .tab').forEach(b=>b.addEventListener('click',()=>go(b.dataset.view)));
+swipeable($('main'),onMainSwipe,{ignore:'.carousel,input,select,textarea,.tablewrap,.chips,.days,.pickl'});
+dragToClose();
 $('fab').addEventListener('click',fabClick);
 $('kbd').addEventListener('click',()=>S.accounts.length?openType():showSetup());
 $('m-prev').addEventListener('click',()=>stepPeriod(-1));
