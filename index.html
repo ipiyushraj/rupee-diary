@@ -367,6 +367,18 @@ button.startrow{width:100%;border:0;color:inherit;text-align:left;position:relat
 .mhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 16px 6px;font-size:12px;color:var(--muted)}.mhead b{font-size:13px;color:var(--ink);font-weight:600}.mhead.end{justify-content:center;padding:12px 16px}
 .list .mhead:first-child{padding-top:10px}
 
+.accd{border-bottom:1px solid var(--rule)}.accd:last-child{border-bottom:0}
+.accd summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer}
+.accd summary::-webkit-details-marker{display:none}
+.accd summary i{width:12px;height:12px;border-radius:50%;background:hsl(var(--h) 55% 48%);flex:none}
+.accd summary .w{flex:1;min-width:0;display:flex;flex-direction:column}.accd summary .w b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.accd summary small{font-size:12px;color:var(--muted)}
+.accd summary .a{display:flex;flex-direction:column;align-items:flex-end;font:500 15px var(--font-num)}
+.accd summary .chev{width:18px;height:18px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.accd[open] summary .chev{transform:rotate(180deg)}
+.accb{padding:0 16px 16px;display:flex;flex-direction:column;gap:10px}
+.hint.bad{color:var(--out);font-weight:600}
+.bill.total{background:var(--soft)}
+
 </style>
 </head>
 <body>
@@ -925,6 +937,18 @@ function cardCycle(S,a,today){
   const bal=balanceAt(S,a),billed=Math.max(0,Math.round((bal-unbilled)*100)/100);
   return {last,next,due,unbilled:Math.min(unbilled,Math.max(0,bal)),billed,bal};
 }
+// All credit cards added up: what is billed, what is new since the statements, and everything owed.
+function cardTotals(S,today){
+  let billed=0,unbilled=0,owed=0,count=0,plain=0;
+  for(const a of S.accounts){
+    if(a.type!=='card')continue;count++;
+    const bal=Math.max(0,balanceAt(S,a)),c=cardCycle(S,a,today);
+    owed+=bal;
+    if(c){billed+=c.billed;unbilled+=c.unbilled}else{billed+=bal;plain++}
+  }
+  const r=n=>Math.round(n*100)/100;
+  return {billed:r(billed),unbilled:r(unbilled),owed:r(owed),count,plain};
+}
 function cardDues(S,today){
   return S.accounts.filter(a=>a.type==='card').map(a=>{const c=cardCycle(S,a,today);return {id:a.id,billed:c?c.billed:Math.max(0,balanceAt(S,a))}}).filter(c=>c.billed>0.5);
 }
@@ -1014,7 +1038,7 @@ function importText(S,text,accId,now,defDate){
 
 </script>
 <script>
-const VERSION=19;
+const VERSION="0.1";
 /* ================= icons ================= */
 const IC={
  groceries:'M5 9h14l-1.5 9a2 2 0 0 1-2 1.7h-7a2 2 0 0 1-2-1.7zM9 9l3-5 3 5',
@@ -1050,7 +1074,8 @@ const ciHtml=id=>`<span class="ci" style="--h:${hueOf(id)}">${svg(id)}</span>`;
 
 /* ================= state ================= */
 let S={accounts:[],tx:[],learned:{},lastAcc:null,lastBackup:0,onboarded:false,calendarMonths:false};
-let loaded=false,view='home',pkey=null,PC=null,ledgerAcc=null,actQuery='',actFilter='all';
+const loadLedgerPick=()=>{try{return localStorage.getItem('rd-ledger')}catch(e){return null}};
+let loaded=false,view='home',pkey=null,PC=null,ledgerAcc=loadLedgerPick(),actQuery='',actFilter='all';
 const VIEWS=['home','ledger','report','activity','settings'];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1121,7 +1146,9 @@ function billsHtml(only){
   const withC=cards.filter(x=>x.c).sort((x,y)=>(x.c.due||'z').localeCompare(y.c.due||'z')),plain=cards.filter(x=>!x.c);
   const pay=a=>`<button class="btn small payb" data-act="paybill" data-id="${esc(a.id)}">Pay bill</button>`;
   const foot=(a,c)=>c.billed>0.5?pay(a):`<span class="paidtag">${paidSince(a,c)?'Paid ✓':'Nothing due'}</span><span class="hint">next bill on ${esc(dShort(c.next))}</span>${c.unbilled>0.5?`<button class="linkb" data-act="paybill" data-id="${esc(a.id)}">Pay early</button>`:''}`;
-  let rows=withC.map(({a,c})=>{
+  const T=cardTotals(S,todayStr());
+  const total=(!only&&T.count>=2)?`<div class="bill total"><div class="bn"><b>All ${T.count} cards together</b><i>${T.plain?T.plain+' without a statement day':'adds up every card'}</i></div><div class="bm"><span><small>Bill generated</small><b>${fmt(T.billed)}</b><i>to pay</i></span><span><small>New since statements</small><b>${fmt(T.unbilled)}</b><i>comes in the next bills</i></span></div><div class="bpay"><span class="hint">Everything owed on cards: <b>${fmt(T.owed)}</b></span></div></div>`:'';
+  let rows=total+withC.map(({a,c})=>{
     const urgent=c.billed>0&&c.due&&daysUntil(c.due)<=3;
     return `<div class="bill${urgent?' urgent':''}"><div class="bn"><b>${esc(a.name)}</b><i>Statement ${esc(dShort(c.last))} · next ${esc(dShort(c.next))}</i></div><div class="bm"><span><small>Bill generated</small><b>${c.billed>0.5?fmt(c.billed):fmt(0)}</b><i>${c.billed>0?esc(dueText(c)):''}</i></span><span><small>New since statement</small><b>${fmt(c.unbilled)}</b><i>comes in the next bill</i></span></div><div class="bpay">${foot(a,c)}</div></div>`}).join('');
   rows+=plain.map(({a})=>`<div class="bill"><div class="bn"><b>${esc(a.name)}</b><i>Owed ${fmt(balanceAt(S,a))}</i></div><div class="bpay"><span class="hint">Set the statement day in More to see bill and new spending separately.</span>${balanceAt(S,a)>0.5?pay(a):'<span class="paidtag">Paid ✓</span>'}</div></div>`).join('');
@@ -1278,6 +1305,7 @@ const hueOfAcc=a=>{const i=S.accounts.indexOf(a);return a.type==='card'?[262,330
 function vLedger(){
   if(!S.accounts.length)return emptyBox('Add an account first.');
   if(!ledgerAcc||!accById(ledgerAcc))ledgerAcc=(S.accounts.find(a=>a.type==='bank')||S.accounts[0]).id;
+  try{localStorage.setItem('rd-ledger',ledgerAcc)}catch(e){}
   const acc=accById(ledgerAcc),card=acc.type==='card',L=ledgerFor(S,acc,null);
   const n=S.accounts.length,idx=S.accounts.indexOf(acc),now=balanceAt(S,acc),ps=periods();
   // the whole history, newest first, in one list under month headings: nothing to tap to find an entry
@@ -1331,25 +1359,31 @@ function vReport(){
   ${billRows?`<section><div class="sec-h"><h2>Card bills</h2></div><p class="sub">Owed at the start, what you spent, refunds, what you paid, and what is left.</p><div class="card tablewrap"><table><thead><tr><th>Card</th><th>Start</th><th>Spent</th><th>Refunds</th><th>Paid</th><th>Owed</th></tr></thead><tbody>${billRows}</tbody></table></div></section>`:''}
   <section><div class="sec-h"><h2>Biggest expenses</h2></div><div class="card list">${top||emptyBox('Nothing yet.')}</div></section>`;
 }
+let newType='card',newName='';const openAccs=new Set();
 function vSettings(){
   const accRows=S.accounts.map(a=>{
+    const card=a.type==='card',b=balanceAt(S,a);
     const nm=`<label>Name<input data-f="name" data-id="${esc(a.id)}" value="${esc(a.name)}"></label>`;
-    const rm=`<button class="btn small danger" data-act="delacc" data-id="${esc(a.id)}">Remove</button>`;
-    if(a.type!=='card')return `<div class="setrow">${nm}<label>Balance today (₹)<input data-f="balnow" data-id="${esc(a.id)}" inputmode="decimal" value="${Math.round(balanceAt(S,a)*100)/100}"></label>${rm}<p class="hint cyc">What is in this account right now. If it does not match your bank, type the real amount here and I fix the rest.</p></div>`;
-    const tot=(+a.openBilled||0)+(+a.openUnb||0);
-    return `<div class="setrow cardrow">${nm}${rm}<div class="two cyc"><label>Statement day (1-31)<input data-f="stmtDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 20" value="${a.stmtDay||''}"></label><label>Due day (1-31)<input data-f="dueDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 8" value="${a.dueDay||''}"></label><label>Bill already generated, not paid (₹)<input data-f="openBilled" data-id="${esc(a.id)}" inputmode="decimal" placeholder="0" value="${a.openBilled||''}"></label><label>Spent after that statement (₹)<input data-f="openUnb" data-id="${esc(a.id)}" inputmode="decimal" placeholder="0" value="${a.openUnb||''}"></label></div><p class="hint cyc">Total owed when you started: <b>${fmt(tot)}</b>. Fill these once, as they are today. New entries add on top.</p></div>`;
+    const rm=`<button class="btn small danger" data-act="delacc" data-id="${esc(a.id)}">Remove this account</button>`;
+    let body;
+    if(!card)body=`${nm}<label>Balance today (₹)<input data-f="balnow" data-id="${esc(a.id)}" inputmode="decimal" value="${Math.round(b*100)/100}"></label><p class="hint cyc">What is in this account right now. If it does not match your bank, type the real amount here and I fix the rest.</p>${rm}`;
+    else{
+      const tot=(+a.openBilled||0)+(+a.openUnb||0);
+      body=`${nm}<div class="two cyc"><label>Statement day (1-31)<input data-f="stmtDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 20" value="${a.stmtDay||''}"></label><label>Due day (1-31)<input data-f="dueDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 8" value="${a.dueDay||''}"></label><label>Bill already generated, not paid (₹)<input data-f="openBilled" data-id="${esc(a.id)}" inputmode="decimal" placeholder="0" value="${a.openBilled||''}"></label><label>Spent after that statement (₹)<input data-f="openUnb" data-id="${esc(a.id)}" inputmode="decimal" placeholder="0" value="${a.openUnb||''}"></label></div><p class="hint cyc">Total owed when you started: <b>${fmt(tot)}</b>. Fill these once, as they are today. New entries add on top.</p>${rm}`;
+    }
+    return `<details class="accd" data-aid="${esc(a.id)}"${openAccs.has(a.id)?' open':''}><summary><i style="--h:${hueOfAcc(a)}"></i><span class="w"><b>${esc(a.name)}</b><small>${kindOf(a)}</small></span><span class="a">${fmt(card&&b<0?-b:b)}<small>${card?(b<0?'paid extra':'owed'):'balance'}</small></span><svg viewBox="0 0 24 24" class="chev" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></summary><div class="accb">${body}</div></details>`;
   }).join('');
   const opts=S.accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
   const lc=Object.keys(S.learned).length;
   return `<section><div class="sec-h"><h2>How to use</h2></div><div class="card pad tourcard"><div class="tc-art"><span>🎙️</span><span>🏷️</span><span>💳</span></div><div><b>Quick tour</b><p class="hint">A 6-step animated walkthrough of what each part does.</p></div><button class="btn primary" data-act="tour">Watch</button></div></section>
-  <section><div class="sec-h"><h2>Accounts and cards</h2></div><p class="sub">Say or type a card’s name in an entry and it picks that card. With no name it uses the last one you used.</p><div class="card list">${accRows||emptyBox('No accounts yet.')}</div>
-  <div class="card pad" style="margin-top:10px;display:flex;flex-direction:column;gap:10px"><div class="two"><label>New account name<input id="na-name" placeholder="HDFC Regalia" autocomplete="off"></label><label>Type<select id="na-type"><option value="card">Credit card</option><option value="bank">Bank account</option><option value="cash">Cash</option></select></label></div><div class="btns"><span class="grow"></span><button class="btn primary" data-act="addacc">Add account</button></div></div></section>
+  <section><div class="sec-h"><h2>Your accounts</h2><span class="hint">${S.accounts.length} · tap one to edit</span></div><div class="card list">${accRows||emptyBox('No accounts yet.')}</div></section>
+  <section id="addbox"><div class="sec-h"><h2>Add a new account</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="chips" role="group" aria-label="What kind of account">${[['card','Credit card'],['bank','Bank account'],['cash','Cash']].map(([v,l])=>`<button type="button" class="chip" aria-pressed="${newType===v}" data-act="na-type" data-id="${v}">${l}</button>`).join('')}</div><label>${newType==='card'?'Name of the card':newType==='bank'?'Name of the bank account':'Name for this cash'}<input id="na-name" placeholder="${newType==='card'?'e.g. HDFC Regalia':newType==='bank'?'e.g. SBI Savings':'e.g. Wallet'}" autocomplete="off" value="${esc(newName)}"></label><p class="hint" id="na-msg" aria-live="polite">${newType==='card'?'After adding, set its statement and due days.':'Opens with ₹0. You can set its balance right after.'}</p><button class="btn primary wide" data-act="addacc">Add ${newType==='card'?'credit card':newType==='bank'?'bank account':'cash'}</button></div></section>
   <section><div class="sec-h"><h2>Your month</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="btns"><button class="btn primary" data-act="mstart">Set money left and salary</button></div><p class="hint">A new month starts on the day your salary arrives. If it comes on the 28th, spending from the 29th onward counts in the next month. Tell the app with “salary aayi” or tick “This is my monthly salary” on a money-in entry.</p><label class="check"><input type="checkbox" id="cal-months" ${S.calendarMonths?'checked':''}> Use plain calendar months instead (1st to last day)</label></div></section>
   <section><div class="sec-h"><h2>Backup and restore</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><p class="hint">Your diary is saved on this phone only. Save a backup file now and then and keep it in Drive, iCloud or WhatsApp-to-self. Restoring it on a new phone brings everything back. ${S.lastBackup?'Last backup: '+new Date(S.lastBackup).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+'.':'No backup yet.'}</p><div class="btns"><button class="btn primary" data-act="export">Save backup file</button><label class="btn" style="color:var(--ink);font-size:15px;cursor:pointer;flex-direction:row">Restore from file<input id="im-file" type="file" accept="application/json,.json" hidden></label></div></div></section>
   <section><div class="sec-h"><h2>Download as a diary page</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><p class="hint">Get your entries in the same style as your paper diary: date, what, amount, with each account’s balance at the end. It opens in any notes app and can be printed.</p><div class="btns"><button class="btn primary" data-act="diary-month">This month</button><button class="btn" data-act="diary-all">All months</button></div></div></section>
   <section><div class="sec-h"><h2>Bring in diary lines</h2></div><p class="sub">Paste lines as you wrote them, like “08/12- Milk :- 120/-”. Each becomes a spent entry on the account you pick.</p><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><label>Account<select id="im-acc">${opts}</select></label><label>Lines<textarea id="im-text" rows="5" placeholder="08/12- Milk :- 120/-&#10;10/12- Petrol :- 800/-"></textarea></label><div class="btns"><span class="grow"></span><button class="btn primary" data-act="import">Import lines</button></div></div></section>
   <section><div class="sec-h"><h2>Auto-category</h2></div><div class="card pad"><p class="hint" style="margin-bottom:10px">When you change a category it remembers that word. You have taught it ${lc} ${lc===1?'thing':'things'}. Words it does not know go to Other until you pick a category.</p><button class="btn small" data-act="forget" ${lc?'':'disabled'}>Forget what I taught it</button></div></section>
-  <p class="hint">Nothing leaves this phone. There is no account, no server and no tracking, so only a backup file can move your diary to another phone.</p><p class="hint">Version ${VERSION}</p>`;
+  <p class="hint">Nothing leaves this phone. There is no account, no server and no tracking, so only a backup file can move your diary to another phone.</p><p class="hint">Version ${VERSION} (beta)</p>`;
 }
 function render(){
   if(!VIEWS.includes(view))view='home';
@@ -1643,7 +1677,7 @@ function showSetup(){
   <div class="card pad" style="background:var(--soft);box-shadow:none;display:flex;flex-direction:column;gap:10px"><div class="hint" style="margin:0">Has this month’s salary already come into that balance? Tell me, so I can show what was left over and what is salary.</div><div class="two"><label>Salary amount (₹)<input id="su-sal" inputmode="decimal" placeholder="e.g. 80000" autocomplete="off"></label><label>Credited on<input id="su-sal-date" type="date"></label></div></div>
   <label class="check"><input type="checkbox" id="su-cash"> I also track cash in hand</label>
   <div><div class="hint" style="margin-bottom:8px">Credit cards you use (tap to add)</div><div class="cardchips" id="su-chips">${PRESETS.map(p=>`<button type="button" data-p="${esc(p)}" aria-pressed="false">${esc(p)}</button>`).join('')}</div></div>
-  <div class="two" style="align-items:end"><label>Another card<input id="su-other" placeholder="e.g. Federal Scapia" autocomplete="off"></label><button type="button" class="btn" id="su-add">Add</button></div>
+  <div class="two" style="align-items:end"><label>A card that is not in the list<input id="su-other" placeholder="e.g. Federal Scapia" autocomplete="off"></label><button type="button" class="btn" id="su-add">Add</button></div>
   <div id="su-list" style="display:flex;flex-direction:column;gap:10px"></div>
   <button class="btn primary wide" id="su-go" type="button">Start my diary</button>
   <label class="btn wide" style="text-align:center;cursor:pointer;color:var(--ink);align-items:center">I have a backup file<input id="im-file" type="file" accept="application/json,.json" hidden></label>`;
@@ -1849,7 +1883,7 @@ document.addEventListener('click',e=>{
   else if(act==='diary-month')exportDiary(false);
   else if(act==='diary-all')exportDiary(true);
   else if(act==='filter'){actFilter=id;render()}
-  else if(act==='addcard'){go('settings');setTimeout(()=>{const i=$('na-name');if(i){i.scrollIntoView({block:'center'});i.focus()}},80)}
+  else if(act==='addcard'){newType='card';go('settings');setTimeout(()=>{const i=$('na-name');if(i){i.scrollIntoView({block:'center'});i.focus()}},80)}
   else if(act==='export')exportBackup();
   else if(act==='import')importLines();
   else if(act==='reword'){const w=draft&&draft.heard;closeSheet();openType(w||'')}
@@ -1859,11 +1893,15 @@ document.addEventListener('click',e=>{
   else if(act==='restore-keep')doRestore(true);
   else if(act==='reload')location.reload();
   else if(act==='forget'){S.learned={};localSave();render();toast('Forgot everything you taught it.')}
+  else if(act==='na-type'){newName=($('na-name')||{}).value||newName;newType=id;render()}
   else if(act==='addacc'){
-    const name=$('na-name').value.trim();if(!name){toast('Give the account a name.');return}
-    if(S.accounts.some(a=>a.name.toLowerCase()===name.toLowerCase())){toast('There is already an account called '+name+'.');return}
-    S.accounts.push({id:'a'+Date.now().toString(36),name,type:$('na-type').value,opening:0,openBilled:0,openUnb:0,openCycle:null,stmtDay:null,dueDay:null});
-    S.onboarded=true;localSave();render();toast('Added '+name);
+    const name=($('na-name').value||'').trim(),msg=text=>{const m=$('na-msg');m.textContent=text;m.classList.add('bad');$('na-name').focus()};
+    if(!name){msg('Type a name for the new '+(newType==='card'?'card':newType==='bank'?'bank account':'cash')+' first.');return}
+    if(S.accounts.some(x=>x.name.toLowerCase()===name.toLowerCase())){msg('You already have an account called '+name+'. Use a different name.');return}
+    const na={id:'a'+Date.now().toString(36),name,type:newType,opening:0,openBilled:0,openUnb:0,openDate:null,stmtDay:null,dueDay:null};
+    S.accounts.push(na);S.onboarded=true;newName='';openAccs.add(na.id);localSave();render();
+    const d=document.querySelector(`.accd[data-aid="${na.id}"]`);if(d)d.scrollIntoView({block:'center',behavior:'smooth'});
+    toast(`Added ${name}.`+(newType==='card'?' Set its statement and due days below.':' You can set its balance below.'));
   }
   else if(act==='delacc'){
     if(S.tx.some(t=>t.accountId===id||t.toAccountId===id)){toast('This account has entries. Delete or move them first.');return}
@@ -1878,6 +1916,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{
   const el=e.target;
   if(el.id==='act-q'){actQuery=el.value;$('act-list').innerHTML=actRows();$('act-title').innerHTML=actTitle()}
+  if(el.id==='na-name'){newName=el.value;const m=$('na-msg');if(m)m.classList.remove('bad')}
   if(el.id==='pick-q'){const v=el.value.trim().toLowerCase();document.querySelectorAll('.pickrow').forEach(r=>r.hidden=!!v&&!r.dataset.name.includes(v));return}
   if(el.dataset&&el.dataset.mr&&multi){
     const r=multi.rows[+el.dataset.i],k=el.dataset.mr;
@@ -1893,13 +1932,16 @@ document.addEventListener('change',e=>{
   if(el.id==='f-acc'&&draft){fillTo();return}
   if(!el.dataset||!el.dataset.f)return;
   const a=accById(el.dataset.id);if(!a)return;
-  if(el.dataset.f==='name'){const v=el.value.trim();if(v&&!S.accounts.some(x=>x!==a&&x.name.toLowerCase()===v.toLowerCase()))a.name=v;else{el.value=a.name;toast(v?'Another account has that name.':'An account needs a name.')}}
+  if(el.dataset.f==='name'){const v=el.value.trim();if(v&&!S.accounts.some(x=>x!==a&&x.name.toLowerCase()===v.toLowerCase())){a.name=v;const sb=el.closest('details')&&el.closest('details').querySelector('summary b');if(sb)sb.textContent=v}else{el.value=a.name;toast(v?'Another account has that name.':'An account needs a name.')}}
   else if(el.dataset.f==='stmtDay'||el.dataset.f==='dueDay'){const v=parseInt(el.value,10);a[el.dataset.f]=v>=1&&v<=31?v:null;pkey=null;if(a.type==='card'){setCardOpening(a,todayStr(),false);localSave();return}}
   else if(el.dataset.f==='openBilled'||el.dataset.f==='openUnb'){const v=el.value.trim()?money(el.value):0;if(isNaN(v)){toast('Enter a number, like 25000.');el.value=a[el.dataset.f]||'';return}const moved=el.dataset.f==='openUnb'&&v!==+a.openUnb;a[el.dataset.f]=v;setCardOpening(a,todayStr(),moved);localSave();const tb=el.closest('.setrow')?.querySelector('.hint.cyc b');if(tb)tb.textContent=fmt(a.opening);return}
   else if(el.dataset.f==='balnow'){const v=signed(el.value);if(!isNaN(v)){a.opening=Math.round(((+a.opening||0)+(v-balanceAt(S,a)))*100)/100;pkey=null}else{el.value=balanceAt(S,a);toast('Enter a number, like 25000.')}}
   localSave();
 });
+// remember which account rows are open in More
+document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.aid){if(d.open)openAccs.add(d.dataset.aid);else openAccs.delete(d.dataset.aid)}},true);
 document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.id==='na-name'){e.preventDefault();document.querySelector('[data-act=addacc]').click()}
   if(e.key==='Enter'&&e.target.id==='t-in'&&!e.shiftKey){e.preventDefault();const v=e.target.value;closeType();submitText(v)}
   if($('ov-tour')&&!$('ov-tour').hidden){if(e.key==='ArrowRight')tourGo(tourI+1);else if(e.key==='ArrowLeft')tourGo(tourI-1)}
   if(e.key==='Escape'){if(!$('ov-entry').hidden)closeSheet();else if(!$('ov-type').hidden)closeType();else if(!$('ov-listen').hidden)closeListen();else if($('ov-tour')&&!$('ov-tour').hidden)closeTour()}
