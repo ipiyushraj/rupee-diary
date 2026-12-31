@@ -1,5 +1,5 @@
 // Rupee diary service worker: lets the app open offline.
-const CACHE = 'rupee-diary-v0.2-57d0c447';
+const CACHE = 'rupee-diary-v0.3-cceb44c0';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

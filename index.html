@@ -381,6 +381,13 @@ button.startrow{width:100%;border:0;color:inherit;text-align:left;position:relat
 
 .btn.danger.armed{background:var(--out);color:#fff}
 
+.grip{display:flex;align-items:center;justify-content:center;width:34px;height:40px;margin:-8px -4px -8px 0;touch-action:none;cursor:grab;color:var(--muted)}
+.grip svg{width:18px;height:18px;fill:currentColor;stroke:none;transform:none!important}.grip:focus-visible{outline:2px solid var(--accent);border-radius:8px}
+.accd.dragging{position:relative;z-index:5;background:var(--card,#fff);box-shadow:0 8px 24px rgba(0,0,0,.18);border-radius:12px}
+.bill.total{display:flex;flex-direction:column;gap:6px;padding:14px}
+.bill.total .tl{display:flex;justify-content:space-between;align-items:baseline}.bill.total .tl span{font-weight:600}.bill.total .tl b{font:600 24px var(--font-num)}
+.bill.total .ts{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}.bill.total .ts b{color:inherit;font-weight:600}
+
 </style>
 </head>
 <body>
@@ -1040,7 +1047,7 @@ function importText(S,text,accId,now,defDate){
 
 </script>
 <script>
-const VERSION="0.2";
+const VERSION="0.3";
 /* ================= icons ================= */
 const IC={
  groceries:'M5 9h14l-1.5 9a2 2 0 0 1-2 1.7h-7a2 2 0 0 1-2-1.7zM9 9l3-5 3 5',
@@ -1149,7 +1156,7 @@ function billsHtml(only){
   const pay=a=>`<button class="btn small payb" data-act="paybill" data-id="${esc(a.id)}">Pay bill</button>`;
   const foot=(a,c)=>c.billed>0.5?pay(a):`<span class="paidtag">${paidSince(a,c)?'Paid ✓':'Nothing due'}</span><span class="hint">next bill on ${esc(dShort(c.next))}</span>${c.unbilled>0.5?`<button class="linkb" data-act="paybill" data-id="${esc(a.id)}">Pay early</button>`:''}`;
   const T=cardTotals(S,todayStr());
-  const total=(!only&&T.count>=2)?`<div class="bill total"><div class="bn"><b>All ${T.count} cards together</b><i>${T.plain?T.plain+' without a statement day':'adds up every card'}</i></div><div class="bm"><span><small>Bill generated</small><b>${fmt(T.billed)}</b><i>to pay</i></span><span><small>New since statements</small><b>${fmt(T.unbilled)}</b><i>comes in the next bills</i></span></div><div class="bpay"><span class="hint">Everything owed on cards: <b>${fmt(T.owed)}</b></span></div></div>`:'';
+  const total=(!only&&T.count>=2)?`<div class="bill total"><div class="tl"><span>Owed on all ${T.count} cards</span><b>${fmt(T.owed)}</b></div><div class="ts"><span>Bill generated <b>${fmt(T.billed)}</b></span><span>New since statements <b>${fmt(T.unbilled)}</b></span></div></div>`:'';
   let rows=total+withC.map(({a,c})=>{
     const urgent=c.billed>0&&c.due&&daysUntil(c.due)<=3;
     return `<div class="bill${urgent?' urgent':''}"><div class="bn"><b>${esc(a.name)}</b><i>Statement ${esc(dShort(c.last))} · next ${esc(dShort(c.next))}</i></div><div class="bm"><span><small>Bill generated</small><b>${c.billed>0.5?fmt(c.billed):fmt(0)}</b><i>${c.billed>0?esc(dueText(c)):''}</i></span><span><small>New since statement</small><b>${fmt(c.unbilled)}</b><i>comes in the next bill</i></span></div><div class="bpay">${foot(a,c)}</div></div>`}).join('');
@@ -1268,7 +1275,7 @@ function vHome(){
   const cards=S.accounts.map((a,i)=>{
     const bal=balanceAt(S,a),card=a.type==='card';let inn=0,out=0;
     for(const t of S.tx){if(!inP(t.date,p))continue;const d=delta(a,t);if(card){if(d>0)out+=d;else inn-=d}else{if(d>0)inn+=d;else out-=d}}
-    const hue=card?[262,330,24,200,150,45][i%6]:a.type==='cash'?135:195;
+    const hue=hueOfAcc(a);
     return `<button class="acard" style="--h:${hue}" data-act="ledger" data-id="${esc(a.id)}"><span class="n">${esc(a.name)}</span><span class="k">${card?(bal<0?'Credit card · paid extra':'Credit card · to pay'):a.type==='cash'?'Cash':'Bank balance'}</span><span class="b">${fmt(card&&bal<0?-bal:bal)}</span><span class="m">${card?'spent '+fmtC(out):'out '+fmtC(out)} this month</span></button>`;
   }).join('');
   h+=`<section><div class="sec-h"><h2>Accounts</h2><button data-act="goto" data-id="settings">Manage</button></div><div class="carousel">${cards}<button class="acard add" data-act="addcard">+ Add card</button></div></section>`;
@@ -1303,7 +1310,7 @@ function vActivity(){
 }
 const dShortY=d=>dShort(d)+(d.slice(0,4)!==todayStr().slice(0,4)?' '+d.slice(0,4):'');
 const kindOf=a=>a.type==='card'?'Credit card':a.type==='cash'?'Cash':'Bank account';
-const hueOfAcc=a=>{const i=S.accounts.indexOf(a);return a.type==='card'?[262,330,24,200,150,45][i%6]:a.type==='cash'?135:195};
+const hueOfAcc=a=>{let i=0;for(const ch of String(a.id))i=(i*31+ch.charCodeAt(0))>>>0;return a.type==='card'?[262,330,24,200,150,45][i%6]:a.type==='cash'?135:195};
 function vLedger(){
   if(!S.accounts.length)return emptyBox('Add an account first.');
   if(!ledgerAcc||!accById(ledgerAcc))ledgerAcc=(S.accounts.find(a=>a.type==='bank')||S.accounts[0]).id;
@@ -1373,12 +1380,12 @@ function vSettings(){
       const tot=(+a.openBilled||0)+(+a.openUnb||0);
       body=`${nm}<div class="two cyc"><label>Statement day (1-31)<input data-f="stmtDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 20" value="${a.stmtDay||''}"></label><label>Due day (1-31)<input data-f="dueDay" data-id="${esc(a.id)}" inputmode="numeric" placeholder="e.g. 8" value="${a.dueDay||''}"></label><label>Bill already generated, not paid (₹)<input data-f="openBilled" data-id="${esc(a.id)}" inputmode="decimal" placeholder="0" value="${a.openBilled||''}"></label><label>Spent after that statement (₹)<input data-f="openUnb" data-id="${esc(a.id)}" inputmode="decimal" placeholder="0" value="${a.openUnb||''}"></label></div><p class="hint cyc">Total owed when you started: <b>${fmt(tot)}</b>. Fill these once, as they are today. New entries add on top.</p>${rm}`;
     }
-    return `<details class="accd" data-aid="${esc(a.id)}"${openAccs.has(a.id)?' open':''}><summary><i style="--h:${hueOfAcc(a)}"></i><span class="w"><b>${esc(a.name)}</b><small>${kindOf(a)}</small></span><span class="a">${fmt(card&&b<0?-b:b)}<small>${card?(b<0?'paid extra':'owed'):'balance'}</small></span><svg viewBox="0 0 24 24" class="chev" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></summary><div class="accb">${body}</div></details>`;
+    return `<details class="accd" data-aid="${esc(a.id)}"${openAccs.has(a.id)?' open':''}><summary><i style="--h:${hueOfAcc(a)}"></i><span class="w"><b>${esc(a.name)}</b><small>${kindOf(a)}</small></span><span class="a">${fmt(card&&b<0?-b:b)}<small>${card?(b<0?'paid extra':'owed'):'balance'}</small></span><span class="grip" role="button" tabindex="0" data-grip="${esc(a.id)}" aria-label="Hold and drag to change the order of ${esc(a.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span><svg viewBox="0 0 24 24" class="chev" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></summary><div class="accb">${body}</div></details>`;
   }).join('');
   const opts=S.accounts.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
   const lc=Object.keys(S.learned).length;
   return `<section><div class="sec-h"><h2>How to use</h2></div><div class="card pad tourcard"><div class="tc-art"><span>🎙️</span><span>🏷️</span><span>💳</span></div><div><b>Quick tour</b><p class="hint">A 6-step animated walkthrough of what each part does.</p></div><button class="btn primary" data-act="tour">Watch</button></div></section>
-  <section><div class="sec-h"><h2>Your accounts</h2><span class="hint">${S.accounts.length} · tap one to edit</span></div><div class="card list">${accRows||emptyBox('No accounts yet.')}</div></section>
+  <section><div class="sec-h"><h2>Your accounts</h2><span class="hint">tap to edit · drag ⋮⋮ to reorder</span></div><div class="card list">${accRows||emptyBox('No accounts yet.')}</div></section>
   <section id="addbox"><div class="sec-h"><h2>Add a new account</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="chips" role="group" aria-label="What kind of account">${[['card','Credit card'],['bank','Bank account'],['cash','Cash']].map(([v,l])=>`<button type="button" class="chip" aria-pressed="${newType===v}" data-act="na-type" data-id="${v}">${l}</button>`).join('')}</div><label>${newType==='card'?'Name of the card':newType==='bank'?'Name of the bank account':'Name for this cash'}<input id="na-name" placeholder="${newType==='card'?'e.g. HDFC Regalia':newType==='bank'?'e.g. SBI Savings':'e.g. Wallet'}" autocomplete="off" value="${esc(newName)}"></label><p class="hint" id="na-msg" aria-live="polite">${newType==='card'?'After adding, set its statement and due days.':'Opens with ₹0. You can set its balance right after.'}</p><button class="btn primary wide" data-act="addacc">Add ${newType==='card'?'credit card':newType==='bank'?'bank account':'cash'}</button></div></section>
   <section><div class="sec-h"><h2>Your month</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="btns"><button class="btn primary" data-act="mstart">Set money left and salary</button></div><p class="hint">A new month starts on the day your salary arrives. If it comes on the 28th, spending from the 29th onward counts in the next month. Tell the app with “salary aayi” or tick “This is my monthly salary” on a money-in entry.</p><label class="check"><input type="checkbox" id="cal-months" ${S.calendarMonths?'checked':''}> Use plain calendar months instead (1st to last day)</label></div></section>
   <section><div class="sec-h"><h2>Backup and restore</h2></div><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><p class="hint">Your diary is saved on this phone only. Save a backup file now and then and keep it in Drive, iCloud or WhatsApp-to-self. Restoring it on a new phone brings everything back. ${S.lastBackup?'Last backup: '+new Date(S.lastBackup).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})+'.':'No backup yet.'}</p><div class="btns"><button class="btn primary" data-act="export">Save backup file</button><label class="btn" style="color:var(--ink);font-size:15px;cursor:pointer;flex-direction:row">Restore from file<input id="im-file" type="file" accept="application/json,.json" hidden></label></div></div></section>
@@ -1940,6 +1947,22 @@ document.addEventListener('change',e=>{
   else if(el.dataset.f==='balnow'){const v=signed(el.value);if(!isNaN(v)){a.opening=Math.round(((+a.opening||0)+(v-balanceAt(S,a)))*100)/100;pkey=null}else{el.value=balanceAt(S,a);toast('Enter a number, like 25000.')}}
   localSave();
 });
+// drag an account row by its grip to change the order (Home follows this order)
+function moveAccountTo(id,toIdx){const i=S.accounts.findIndex(a=>a.id===id);if(i<0)return;toIdx=Math.max(0,Math.min(S.accounts.length-1,toIdx));if(i===toIdx)return;const [a]=S.accounts.splice(i,1);S.accounts.splice(toIdx,0,a);pkey=null;localSave()}
+let drag=null;
+document.addEventListener('pointerdown',e=>{const g=e.target.closest&&e.target.closest('.grip');if(!g)return;const row=g.closest('.accd');e.preventDefault();drag={id:g.dataset.grip,row,pid:e.pointerId};row.classList.add('dragging');try{g.setPointerCapture(e.pointerId)}catch(_){}});
+document.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pid)return;e.preventDefault();const {row}=drag,list=row.parentNode;
+  row.style.transform='none';
+  for(let moved=true,guard=0;moved&&guard<20;guard++){moved=false;for(const r of [...list.querySelectorAll('.accd')]){if(r===row)continue;const b=r.getBoundingClientRect(),mid=b.top+b.height/2;
+    const rowIsAbove=!!(row.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_FOLLOWING);
+    if(rowIsAbove&&e.clientY>mid){list.insertBefore(row,r.nextSibling);moved=true;break}
+    if(!rowIsAbove&&e.clientY<mid){list.insertBefore(row,r);moved=true;break}}}
+  const nb=row.getBoundingClientRect();row.style.transform=`translateY(${e.clientY-(nb.top+nb.height/2)}px)`;},{passive:false});
+function endDrag(e){if(!drag||(e&&e.pointerId!==drag.pid))return;const {row,id}=drag;drag=null;row.classList.remove('dragging');row.style.transform='';
+  const ids=[...row.parentNode.querySelectorAll('.accd')].map(r=>r.dataset.aid);moveAccountTo(id,ids.indexOf(id));render()}
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.grip'))e.preventDefault()},true);
+document.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.closest('.grip');if(!g||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();const id=g.dataset.grip,i=S.accounts.findIndex(a=>a.id===id);moveAccountTo(id,i+(e.key==='ArrowUp'?-1:1));render();const n=document.querySelector(`.grip[data-grip="${id}"]`);if(n)n.focus()});
 // remember which account rows are open in More
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.aid){if(d.open)openAccs.add(d.dataset.aid);else openAccs.delete(d.dataset.aid)}},true);
 document.addEventListener('keydown',e=>{
